@@ -4,13 +4,24 @@ import { useStatusCoresStore, STATUS_PADRAO } from '../../store/statusCores.stor
 import { useProfissionaisStore } from '@modules/profissionais';
 import { useCaixaStore } from '@modules/caixa';
 import { gerarSlots, calcGeometry } from '@shared/lib/utils';
+import { useThemeStore } from '@shared/lib/theme.store';
 import type { Agendamento, Profissional } from '../../schemas/agendamento.schema';
 
-const GRADE_INICIO = '08:00';
+const GRADE_INICIO = '07:00';
 const GRADE_FIM = '19:00';
 const SLOT_MIN = 30;
-const SLOT_HEIGHT = 76;
-const COL_WIDTH = 240;
+const SLOT_HEIGHT = 66;
+const CLOCK_COL_WIDTH = 48;
+const MIN_COL_WIDTH = 56;
+
+function darkenHexForLightMode(hex: string): string {
+  const clean = (hex || '#3b82f6').replace('#', '').trim();
+  if (clean.length !== 6) return '#1d4ed8';
+  const r = Math.max(0, Math.round((parseInt(clean.slice(0, 2), 16) || 0) * 0.56));
+  const g = Math.max(0, Math.round((parseInt(clean.slice(2, 4), 16) || 0) * 0.56));
+  const b = Math.max(0, Math.round((parseInt(clean.slice(4, 6), 16) || 0) * 0.56));
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
 
 function parseTimeToMins(tStr: string): number {
   if (!tStr) return 0;
@@ -35,7 +46,15 @@ export function useGradeHorariosController() {
   const selecionarAgendamento = useAgendaStore((s) => s.selecionarAgendamento);
   const movimentoAnimacao = useAgendaStore((s) => s.movimentoAnimacao);
   const statusList = useStatusCoresStore((s) => s.statusList);
+  const theme = useThemeStore((s) => s.theme);
+  const isLightTheme = theme === 'light';
   const movingCardRef = useRef<HTMLDivElement | null>(null);
+  const gridContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const getStatusTextColor = useCallback(
+    (corHex: string) => (isLightTheme ? darkenHexForLightMode(corHex) : corHex),
+    [isLightTheme]
+  );
 
   const getStatusConfig = useCallback(
     (statusId: string) => {
@@ -337,8 +356,14 @@ export function useGradeHorariosController() {
       );
       const toIdx = profFiltrados.findIndex((p) => p.id === apt.profissionalId);
 
+      const containerWidth = gridContainerRef.current?.clientWidth ?? 0;
+      const activeColWidth =
+        containerWidth > CLOCK_COL_WIDTH && profFiltrados.length > 0
+          ? (containerWidth - CLOCK_COL_WIDTH) / profFiltrados.length
+          : MIN_COL_WIDTH;
+
       const moveFromX =
-        fromIdx !== -1 && toIdx !== -1 ? (fromIdx - toIdx) * COL_WIDTH : 0;
+        fromIdx !== -1 && toIdx !== -1 ? (fromIdx - toIdx) * activeColWidth : 0;
       const oldTop = calcGeometry(
         movimentoAnimacao.origemHorarioInicio,
         movimentoAnimacao.origemHorarioFim,
@@ -357,6 +382,10 @@ export function useGradeHorariosController() {
     slots,
     profFiltrados,
     gradeAltura,
+    slotHeight: SLOT_HEIGHT,
+    clockColWidth: CLOCK_COL_WIDTH,
+    minColWidth: MIN_COL_WIDTH,
+    gridContainerRef,
     movimentoAnimacao,
     movingCardRef,
     getCardMoveAnimation,
@@ -380,6 +409,8 @@ export function useGradeHorariosController() {
     handleAbrirComandaDireta,
     getAgendamentosDoProf,
     getStatusConfig,
+    isLightTheme,
+    getStatusTextColor,
     calcGeometry: (inicio: string, fim: string) => calcGeometry(inicio, fim, GRADE_INICIO, SLOT_MIN, SLOT_HEIGHT),
   };
 }

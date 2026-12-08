@@ -4,7 +4,7 @@ import { ModalNovoCliente } from '../../components/ModalNovoCliente';
 import { ModalPerfilCliente } from '../../components/ModalPerfilCliente';
 import { ModalExcluirCliente } from '../../components/ModalExcluirCliente';
 import { ModalRelatorioClientes } from '../../components/ModalRelatorioClientes';
-import { formatarCelular, formatarDataBR } from '@shared/lib/formatters';
+import { formatarCelular, formatarDataBR, formatarDataNascimentoBR } from '@shared/lib/formatters';
 import { Pagination } from '@shared/ui/Pagination';
 import { DatePicker } from '@shared/ui/DatePicker';
 
@@ -12,8 +12,17 @@ export function ClientesView() {
   const controller = useClientesViewController();
 
   const isTodos = controller.abaAtiva === 'todos';
-  const listaExibida = isTodos ? controller.clientes : controller.aniversariantes;
-  const totalRegistros = isTodos ? controller.totalClientes : controller.totalAniversariantesCount;
+  const termoBusca = controller.busca.trim().toLowerCase();
+  const aniversariantesFiltrados = termoBusca
+    ? controller.aniversariantes.filter(
+        (c) =>
+          c.nome.toLowerCase().includes(termoBusca) ||
+          (c.telefone || '').includes(termoBusca) ||
+          (c.cpf || '').includes(termoBusca)
+      )
+    : controller.aniversariantes;
+  const listaExibida = isTodos ? controller.clientes : aniversariantesFiltrados;
+  const totalRegistros = isTodos ? controller.totalClientes : aniversariantesFiltrados.length;
 
   // Calculos de Paginação
   const totalPaginas = Math.max(1, Math.ceil(totalRegistros / controller.itensPorPagina));
@@ -174,7 +183,7 @@ export function ClientesView() {
                   <tr className="border-b border-[#38342b] bg-[#110e06]/60 text-[10px] font-mono text-[#99907b] uppercase tracking-wider">
                     <th className="py-3 px-6">NOME DO CLIENTE</th>
                     <th className="py-3 px-6">TELEFONE</th>
-                    {isTodos && <th className="py-3 px-6">DATA DE NASCIMENTO</th>}
+                    <th className="py-3 px-6">{isTodos ? 'DATA DE NASCIMENTO' : 'DATA DE ANIVERSÁRIO'}</th>
                     <th className="py-3 px-6">STATUS</th>
                     <th className="py-3 px-6 text-right">AÇÕES</th>
                   </tr>
@@ -199,14 +208,14 @@ export function ClientesView() {
                         </td>
 
                         {/* Telefone */}
-                        <td className="py-3.5 px-6 font-mono text-[#d0c6af]">{formatarCelular(cliente.telefone)}</td>
+                        <td className="py-3.5 px-6 font-mono text-[#d0c6af]">
+                          {cliente.telefone ? formatarCelular(cliente.telefone) : <span className="text-[#99907b]/60">Sem telefone</span>}
+                        </td>
 
-                        {/* Data de Nascimento (apenas na aba Todos) */}
-                        {isTodos && (
-                          <td className="py-3.5 px-6 font-mono text-[#99907b]">
-                            {formatarDataBR(cliente.dataNascimento)}
-                          </td>
-                        )}
+                        {/* Data de Nascimento / Aniversário */}
+                        <td className="py-3.5 px-6 font-mono text-[#99907b]">
+                          {formatarDataNascimentoBR(cliente.dataNascimento)}
+                        </td>
 
                         {/* Status */}
                         <td className="py-3.5 px-6">
@@ -227,8 +236,14 @@ export function ClientesView() {
                             {!isTodos && (
                               <button
                                 type="button"
+                                disabled={!cliente.telefone}
+                                title={!cliente.telefone ? 'Cliente sem telefone cadastrado' : 'Enviar mensagem no WhatsApp'}
                                 onClick={() => controller.handleAbrirWhatsApp(cliente.telefone, cliente.nome)}
-                                className="flex items-center gap-1.5 font-sora text-xs font-semibold px-3 py-1.5 rounded-md border border-[#e9c340]/60 text-[#e9c340] hover:bg-[#e9c340]/15 transition-all cursor-pointer shadow-xs"
+                                className={`flex items-center gap-1.5 font-sora text-xs font-semibold px-3 py-1.5 rounded-md border transition-all shadow-xs ${
+                                  cliente.telefone
+                                    ? 'border-[#e9c340]/60 text-[#e9c340] hover:bg-[#e9c340]/15 cursor-pointer'
+                                    : 'border-[#38342b] text-[#99907b]/50 cursor-not-allowed'
+                                }`}
                               >
                                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
@@ -252,7 +267,7 @@ export function ClientesView() {
 
                   {listaExibida.length === 0 && (
                     <tr>
-                      <td colSpan={isTodos ? 5 : 4} className="py-10 text-center text-xs text-[#99907b]">
+                      <td colSpan={5} className="py-10 text-center text-xs text-[#99907b]">
                         {controller.carregando
                           ? 'Carregando clientes...'
                           : isTodos

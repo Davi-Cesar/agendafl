@@ -9,7 +9,7 @@ interface ServicosStoreActions {
   setPaginaAtual: (pagina: number) => void;
   setItensPorPagina: (itens: number) => void;
 
-  carregarServicos: () => Promise<void>;
+  carregarServicos: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   carregarCategorias: () => Promise<void>;
   carregarProfissionaisDisponiveis: () => Promise<void>;
   criarCategoria: (nome: string) => Promise<CategoriaServico>;
@@ -64,19 +64,22 @@ export const useServicosStore = create<UseServicosStore>((set, get) => ({
     get().carregarServicos();
   },
 
-  carregarServicos: async () => {
-    set({ carregando: true, erro: null });
+  carregarServicos: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true, erro: null });
+    }
     try {
       const { busca, categoriaIdFiltro, paginaAtual, itensPorPagina } = get();
       const res = await service.buscarServicos(busca, categoriaIdFiltro, paginaAtual, itensPorPagina);
       set({
         servicos: res.servicos,
         totalServicos: res.total,
-        carregando: false,
+        ...(silencioso ? {} : { carregando: false }),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao carregar serviços';
-      set({ erro: message, carregando: false });
+      set(silencioso ? { erro: message } : { erro: message, carregando: false });
     }
   },
 

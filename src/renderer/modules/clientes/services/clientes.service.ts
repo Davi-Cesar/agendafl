@@ -1,6 +1,6 @@
 import { supabase } from '@shared/supabase/client';
 import type { Cliente, HistoricoClienteItem } from '../schemas/cliente.schema';
-import { formatarCelular, formatarCPF, formatarDataBR, apenasDigitos } from '@shared/lib/formatters';
+import { formatarCelular, formatarCPF, formatarDataNascimentoBR, apenasDigitos } from '@shared/lib/formatters';
 
 export async function buscarClientes(
   busca: string = '',
@@ -76,21 +76,34 @@ export async function buscarAniversariantes(dataStr: string): Promise<Cliente[]>
   const mm = partes[1];
   const dd = partes[2];
 
-  const { data, error } = await supabase
-    .from('clientes')
-    .select('*')
-    .is('removido_em', null)
-    .order('nome', { ascending: true });
+  const pageSize = 1000;
+  const todosComAniversario: any[] = [];
+  let offset = 0;
 
-  if (error || !data) {
-    console.error('Erro ao buscar aniversariantes no Supabase:', error);
-    return [];
+  while (true) {
+    const { data, error } = await supabase
+      .from('clientes')
+      .select('*')
+      .is('removido_em', null)
+      .neq('status', 'inativo')
+      .not('data_nascimento', 'is', null)
+      .order('nome', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) {
+      console.error('Erro ao buscar aniversariantes no Supabase:', error);
+      return [];
+    }
+
+    if (!data || data.length === 0) break;
+    todosComAniversario.push(...data);
+    if (data.length < pageSize) break;
+    offset += pageSize;
   }
 
-  // Filtrar por Mês e Dia da data_nascimento (e ignorar clientes inativos)
-  const aniversariantes = data
+  // Filtrar por Mês e Dia da data_nascimento
+  const aniversariantes = todosComAniversario
     .filter((c: any) => {
-      if (c.status === 'inativo') return false;
       if (!c.data_nascimento) return false;
       const dPartes = c.data_nascimento.split('-');
       if (dPartes.length < 3) return false;
@@ -104,6 +117,7 @@ export async function buscarAniversariantes(dataStr: string): Promise<Cliente[]>
       cpf: c.cpf || null,
       observacoes: c.observacoes || null,
       status: c.status || 'ativo',
+      cupomAniversarioUsadoEm: c.cupom_aniversario_usado_em || null,
       removidoEm: c.removido_em || null,
       createdAt: c.created_at,
       updatedAt: c.updated_at,
@@ -229,7 +243,7 @@ export function exportarClientesCSV(clientes: Cliente[], nomeArquivo: string = '
     c.id,
     `"${c.nome.replace(/"/g, '""')}"`,
     `"${formatarCelular(c.telefone)}"`,
-    formatarDataBR(c.dataNascimento),
+    formatarDataNascimentoBR(c.dataNascimento),
     c.cpf ? `"${formatarCPF(c.cpf)}"` : '',
     c.status,
   ]);

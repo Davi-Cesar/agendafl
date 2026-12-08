@@ -1,6 +1,8 @@
 import React from 'react';
 import { useModalNovoAgendamentoController } from './controller';
 import { DatePicker } from '@shared/ui/DatePicker';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
+import { formatarCelular } from '@shared/lib/formatters';
 
 export function ModalNovoAgendamento() {
   const controller = useModalNovoAgendamentoController();
@@ -9,7 +11,13 @@ export function ModalNovoAgendamento() {
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
-      <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-lg shadow-2xl p-6 font-inter text-[#eae2d3] relative animate-in fade-in zoom-in duration-150">
+      <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-lg shadow-2xl p-6 font-inter text-[#eae2d3] relative overflow-hidden animate-in fade-in zoom-in duration-150">
+        <ModalProgressBar
+          ativo={controller.carregando}
+          mensagem="Salvando agendamento..."
+          className="-mx-6 -mt-6 mb-4"
+        />
+
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#38342b] pb-4 mb-4">
           <h2 className="font-sora font-semibold text-lg text-[#eae2d3]">
@@ -60,20 +68,27 @@ export function ModalNovoAgendamento() {
               />
             </div>
 
-            {controller.autocompleteVisible && controller.matchesAutocomplete.length > 0 && (
-              <ul className="absolute top-full left-0 right-0 mt-1 bg-[#1f1b13] border border-[#38342b] rounded-md shadow-xl max-h-40 overflow-y-auto z-20 divide-y divide-[#38342b]">
-                {controller.matchesAutocomplete.map((item) => (
-                  <li
-                    key={item.id}
-                    className="px-3 py-2 text-xs hover:bg-[#2d2a20] cursor-pointer flex justify-between items-center"
-                    onClick={() => controller.handleSelectCliente(item.nome)}
-                  >
-                    <span className="font-medium text-[#eae2d3]">{item.nome}</span>
-                    <span className="font-mono text-[11px] text-[#99907b]">{item.telefone}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {controller.autocompleteVisible &&
+              (controller.matchesAutocomplete.length > 0 || controller.buscandoClientes) && (
+                <ul className="absolute top-full left-0 right-0 mt-1 bg-[#1f1b13] border border-[#38342b] rounded-md shadow-xl max-h-44 overflow-y-auto z-20 divide-y divide-[#38342b]">
+                  {controller.buscandoClientes && controller.matchesAutocomplete.length === 0 ? (
+                    <li className="px-3 py-2 text-xs text-[#99907b]">Buscando clientes...</li>
+                  ) : (
+                    controller.matchesAutocomplete.map((item) => (
+                      <li
+                        key={item.id}
+                        className="px-3 py-2 text-xs hover:bg-[#2d2a20] cursor-pointer flex justify-between items-center gap-2"
+                        onClick={() => controller.handleSelectCliente(item)}
+                      >
+                        <span className="font-medium text-[#eae2d3] truncate">{item.nome}</span>
+                        <span className="font-mono text-[11px] text-[#99907b] shrink-0">
+                          {item.telefone ? formatarCelular(item.telefone) : 'Sem telefone'}
+                        </span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
           </div>
 
           {/* SERVIÇO & PROFISSIONAL (2 colunas) */}
@@ -218,14 +233,14 @@ export function ModalNovoAgendamento() {
           <button
             type="submit"
             form="modal-agendamento-form"
-            className="bg-[#e9c340] hover:bg-[#b8960c] text-[#3c2f00] font-semibold px-5 py-2 rounded-md text-xs transition-all flex items-center gap-2 cursor-pointer"
+            className="bg-[#e9c340] hover:bg-[#b8960c] text-[#3c2f00] font-semibold px-5 py-2 rounded-md text-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
             disabled={controller.carregando}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
               <polyline points="22 4 12 14.01 9 11.01" />
             </svg>
-            {controller.carregando ? 'Salvando...' : 'Confirmar Agendamento'}
+            Confirmar Agendamento
           </button>
         </div>
       </div>

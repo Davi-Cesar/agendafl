@@ -1,5 +1,6 @@
 import React from 'react';
 import { useModalExcluirClienteController } from './controller';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalExcluirCliente() {
   const controller = useModalExcluirClienteController();
@@ -9,6 +10,12 @@ export function ModalExcluirCliente() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 font-inter text-[#eae2d3]">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-md p-6 overflow-hidden animate-in fade-in zoom-in-95 duration-150 text-center">
+        <ModalProgressBar
+          ativo={controller.salvando}
+          mensagem="Removendo cliente..."
+          className="-mx-6 -mt-6 mb-5 text-left"
+        />
+
         {/* Warning Triangle Icon */}
         <div className="w-12 h-12 rounded-full bg-[#93000a]/20 border border-[#ffb4ab]/30 flex items-center justify-center text-[#ffb4ab] mx-auto mb-4">
           <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

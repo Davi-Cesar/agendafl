@@ -1,5 +1,6 @@
 import React from 'react';
 import { useModalNovoProfissionalController } from './controller';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalNovoProfissional() {
   const controller = useModalNovoProfissionalController();
@@ -9,6 +10,12 @@ export function ModalNovoProfissional() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 font-inter text-[#eae2d3]">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <ModalProgressBar
+          ativo={controller.salvando}
+          mensagem={controller.isEdicao ? 'Salvando alterações do profissional...' : 'Cadastrando profissional...'}
+          className="shrink-0"
+        />
+
         {/* Cabeçalho */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#110e06] border-b border-[#38342b] shrink-0">
           <h2 className="font-sora font-bold text-lg text-[#eae2d3]">

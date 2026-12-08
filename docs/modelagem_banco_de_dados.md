@@ -166,7 +166,7 @@ Armazena o cadastro completo dos clientes do estabelecimento.
 | `id` | `UUID` | **NOT NULL** (PK) | Identificador único (`gen_random_uuid()`) |
 | `nome` | `TEXT` | **NOT NULL** | Nome completo do cliente (usado nas buscas) |
 | `telefone` | `TEXT` | **NOT NULL** | Telefone / WhatsApp para contato e aniversariantes |
-| `data_nascimento` | `DATE` | NULL | Data de nascimento (base para aniversariantes) |
+| `data_nascimento` | `DATE` | NULL | Aniversário do cliente (no cadastro é informado apenas `DD/MM`, persistido como `2000-MM-DD` — ano bissexto sentinela para suportar `29/02` — preservando anos reais de registros legados) |
 | `cpf` | `TEXT` | NULL (UNIQUE) | CPF do cliente (opcional) |
 | `observacoes` | `TEXT` | NULL | Notas e preferências livres (exibido na comanda) |
 | `status` | `enum_status_cliente` | **NOT NULL** | Default `'ativo'` |
@@ -317,7 +317,7 @@ Comanda de atendimento e fechamento de vendas.
 | `caixa_id` | `UUID` | NULL (FK) | Vinculado ao caixa ativo no momento da finalização |
 | `status` | `enum_status_comanda` | **NOT NULL** | Default `'aberta'` |
 | `subtotal` | `NUMERIC(10,2)`| **NOT NULL** | Soma bruta dos itens |
-| `desconto` | `NUMERIC(10,2)`| **NOT NULL** | Valor de desconto aplicado (default `0.00`) |
+| `desconto` | `NUMERIC(10,2)`| **NOT NULL** | Soma total de descontos aplicados (descontos por item + desconto geral da comanda; default `0.00`). A comissão dos itens segue a Opção B (calculada sobre o valor líquido final, com rateio proporcional do desconto geral via `finalizar_comanda_atomica` em `docs/fix_comanda_pagamentos_rls_e_schema.sql`). |
 | `valor_total` | `NUMERIC(10,2)`| **NOT NULL** | Total líquido (`subtotal - desconto`) |
 | `cupom_codigo` | `TEXT` | NULL | Código do cupom aplicado |
 | `created_at` | `TIMESTAMPTZ` | **NOT NULL** | Criação da comanda |

@@ -35,6 +35,7 @@ export const AgendamentoSchema = z.object({
 });
 
 export const CriarAgendamentoDTO = z.object({
+  clienteId: z.string().optional(),
   clienteNome: z.string().min(1, 'Nome do cliente é obrigatório'),
   servico: z.string().min(1, 'Selecione um serviço'),
   profissionalId: z.string().min(1, 'Selecione um profissional'),

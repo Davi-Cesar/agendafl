@@ -52,7 +52,7 @@ export function gerarSlots(inicio: string, fim: string, passo: number): string[]
 export function calcGeometry(
   inicio: string,
   fim: string,
-  gradeInicio: string = '08:00',
+  gradeInicio: string = '07:00',
   slotMin: number = 30,
   slotHeightPx: number = 56
 ): { top: number; height: number } {

@@ -97,12 +97,29 @@ export async function buscarHorariosEExcecoesDosProfissionais(): Promise<{
   return { horariosMap, excecoesMap };
 }
 
-export async function buscarClientes(): Promise<Array<{ id: string; nome: string; telefone: string }>> {
-  const { data, error } = await supabase
+export async function buscarClientesPorTermo(
+  termo: string = '',
+  limite: number = 25
+): Promise<Array<{ id: string; nome: string; telefone: string }>> {
+  let query = supabase
     .from('clientes')
     .select('id, nome, telefone')
     .is('removido_em', null)
-    .eq('status', 'ativo');
+    .eq('status', 'ativo')
+    .order('nome', { ascending: true })
+    .limit(limite);
+
+  const limpo = termo.trim().replace(/[%_\\"]/g, '');
+  if (limpo) {
+    const digitos = limpo.replace(/\D/g, '');
+    if (digitos.length >= 3) {
+      query = query.or(`nome.ilike."%${limpo}%",telefone.ilike."%${digitos}%"`);
+    } else {
+      query = query.ilike('nome', `%${limpo}%`);
+    }
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error('Erro ao buscar clientes:', error);
@@ -110,6 +127,10 @@ export async function buscarClientes(): Promise<Array<{ id: string; nome: string
   }
 
   return data ?? [];
+}
+
+export async function buscarClientes(): Promise<Array<{ id: string; nome: string; telefone: string }>> {
+  return buscarClientesPorTermo('', 25);
 }
 
 export async function buscarServicos(): Promise<ServicoItem[]> {
@@ -276,12 +297,76 @@ export async function buscarAgendamentosDoDia(dataStr: string): Promise<Agendame
   });
 }
 
+function horarioParaMinutos(hhmm: string): number {
+  const [h, m] = String(hhmm || '00:00').slice(0, 5).split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function formatarErroConflitoBanco(mensagem?: string): string | null {
+  if (!mensagem) return null;
+  if (mensagem.includes('CONFLITO_HORARIO:')) {
+    return mensagem.split('CONFLITO_HORARIO:')[1].trim();
+  }
+  return null;
+}
+
+async function verificarConflitoHorarioNoSupabase(params: {
+  profissionalId: string;
+  data: string;
+  horarioInicio: string;
+  horarioFim: string;
+  ignorarAgendamentoId?: string;
+}): Promise<void> {
+  const novoIni = horarioParaMinutos(params.horarioInicio);
+  const novoFim = horarioParaMinutos(params.horarioFim);
+
+  let query = supabase
+    .from('agendamentos')
+    .select('id, horario_inicio, horario_fim, status, clientes (nome)')
+    .eq('profissional_id', params.profissionalId)
+    .eq('data', params.data)
+    .neq('status', 'faltou')
+    .neq('status', 'cancelado');
+
+  if (params.ignorarAgendamentoId) {
+    query = query.neq('id', params.ignorarAgendamentoId);
+  }
+
+  const { data: existentes, error } = await query;
+  if (error || !existentes) return;
+
+  const conflito = existentes.find((row: any) => {
+    const ini = horarioParaMinutos(row.horario_inicio);
+    const fim = horarioParaMinutos(row.horario_fim);
+    return ini < novoFim && fim > novoIni;
+  });
+
+  if (conflito) {
+    const cli = Array.isArray((conflito as any).clientes)
+      ? (conflito as any).clientes[0]
+      : (conflito as any).clientes;
+    const nomeCli = cli?.nome || 'outro cliente';
+    const hIni = String((conflito as any).horario_inicio || '').slice(0, 5);
+    const hFim = String((conflito as any).horario_fim || '').slice(0, 5);
+    throw new Error(
+      `Conflito de horário: ${nomeCli} já está agendado(a) das ${hIni} às ${hFim} neste profissional. A agenda foi atualizada — escolha outro horário ou outro profissional.`
+    );
+  }
+}
+
 export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promise<Agendamento> {
   const valid = CriarAgendamentoDTO.parse(input);
   const nomeClienteLimpo = valid.clienteNome.trim();
 
-  let clienteId = nomeClienteLimpo;
-  const isUuid = /^[0-9a-fA-F-]{36}$/.test(nomeClienteLimpo);
+  await verificarConflitoHorarioNoSupabase({
+    profissionalId: valid.profissionalId,
+    data: valid.data,
+    horarioInicio: valid.horarioInicio,
+    horarioFim: valid.horarioFim,
+  });
+
+  let clienteId = valid.clienteId?.trim() || nomeClienteLimpo;
+  const isUuid = /^[0-9a-fA-F-]{36}$/.test(clienteId);
 
   if (!isUuid) {
     const { data: clientesEncontrados } = await supabase
@@ -330,7 +415,8 @@ export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promi
 
   if (error || !data) {
     console.error('Erro ao salvar agendamento no Supabase:', error);
-    throw new Error(`Erro ao salvar no Supabase: ${error?.message}`);
+    const msgConflito = formatarErroConflitoBanco(error?.message);
+    throw new Error(msgConflito || `Erro ao salvar no Supabase: ${error?.message}`);
   }
 
   return AgendamentoSchema.parse({
@@ -409,9 +495,23 @@ export async function atualizarAgendamentoNoSupabase(
   // Preserva metadados internos ([STATUS:...] e [COMANDA:...]) gravados em observacoes
   const { data: atual } = await supabase
     .from('agendamentos')
-    .select('observacoes')
+    .select('data, status, observacoes')
     .eq('id', valid.id)
     .maybeSingle();
+
+  if (!atual) {
+    throw new Error('Este agendamento foi cancelado ou removido em outro computador. A agenda foi atualizada.');
+  }
+
+  if (atual.status !== 'faltou' && atual.status !== 'cancelado' && atual.data) {
+    await verificarConflitoHorarioNoSupabase({
+      profissionalId: valid.profissionalId,
+      data: atual.data,
+      horarioInicio: valid.horarioInicio,
+      horarioFim: valid.horarioFim,
+      ignorarAgendamentoId: valid.id,
+    });
+  }
 
   const { customStatus, comandaIdTag, comandaNumeroTag } = parseMetadataObservacoes(atual?.observacoes);
   const statusTag = customStatus ? `[STATUS:${customStatus}]` : '';
@@ -436,7 +536,8 @@ export async function atualizarAgendamentoNoSupabase(
 
   if (error) {
     console.error('Erro ao atualizar agendamento no Supabase:', error);
-    throw new Error(`Erro ao atualizar agendamento: ${error.message}`);
+    const msgConflito = formatarErroConflitoBanco(error.message);
+    throw new Error(msgConflito || `Erro ao atualizar agendamento: ${error.message}`);
   }
 }
 

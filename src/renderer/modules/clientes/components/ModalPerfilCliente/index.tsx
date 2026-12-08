@@ -1,6 +1,6 @@
 import React from 'react';
 import { useModalPerfilClienteController } from './controller';
-import { formatarCelular, formatarCPF, formatarDataBR } from '@shared/lib/formatters';
+import { formatarCelular, formatarCPF, formatarDataBR, formatarDataNascimentoBR } from '@shared/lib/formatters';
 import { formatCurrency } from '@shared/lib/utils';
 
 export function ModalPerfilCliente() {
@@ -71,7 +71,7 @@ export function ModalPerfilCliente() {
               <input
                 type="text"
                 readOnly
-                value={formatarDataBR(cliente.dataNascimento)}
+                value={formatarDataNascimentoBR(cliente.dataNascimento)}
                 className="w-full bg-[#110e06] border border-[#38342b] rounded-md px-3.5 py-2 text-xs font-mono text-[#eae2d3] outline-none cursor-default"
               />
             </div>

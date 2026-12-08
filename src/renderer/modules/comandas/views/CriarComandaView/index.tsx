@@ -3,14 +3,21 @@ import { useCriarComandaViewController, CriarComandaViewProps } from './controll
 import { ModalAdicionarServico } from '../../components/ModalAdicionarServico';
 import { ModalDescontoItem } from '../../components/ModalDescontoItem';
 import { FORMAS_PAGAMENTO_OPTIONS } from '../../types/comandas.types';
-import { formatCurrency } from '@shared/lib/utils';
+import { formatCurrency, formatarDataNascimentoBR } from '@shared/lib/utils';
 import { NumberInput } from '@shared/ui/NumberInput';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function CriarComandaView({ dados }: CriarComandaViewProps) {
   const controller = useCriarComandaViewController(dados);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#16130b] text-[#eae2d3] font-inter overflow-y-auto p-6">
+      <ModalProgressBar
+        ativo={controller.salvandoFinalizacao}
+        mensagem="Finalizando comanda e registrando pagamento..."
+        className="-mx-6 -mt-6 mb-5 shrink-0"
+      />
+
       {/* Cabeçalho */}
       <header className="flex items-center justify-between border-b border-[#38342b] pb-4 mb-6">
         <div className="flex items-center gap-4">
@@ -149,7 +156,7 @@ export function CriarComandaView({ dados }: CriarComandaViewProps) {
                 <div>
                   <span className="block font-mono text-[10px] text-[#99907b] uppercase mb-1">ANIVERSÁRIO</span>
                   <span className="font-mono text-[#eae2d3] text-sm flex items-center gap-1.5">
-                    {controller.cliente.dataNascimento.split('-').reverse().join('/')}
+                    {formatarDataNascimentoBR(controller.cliente.dataNascimento)}
                     {controller.isAniversarianteHoje ? (
                       <span className="text-[#e9c340] font-bold text-xs bg-[#e9c340]/20 px-2 py-0.5 rounded border border-[#e9c340]/50 flex items-center gap-1">
                         🎂 É HOJE!
@@ -358,6 +365,76 @@ export function CriarComandaView({ dados }: CriarComandaViewProps) {
                     </span>
                   </div>
                 )}
+
+                {/* Desconto Geral na Comanda (antes de finalizar) */}
+                <div className="bg-[#110e06] border border-[#38342b] rounded-lg p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] text-[#99907b] uppercase tracking-wider">
+                      DESCONTO NA COMANDA
+                    </span>
+                    {controller.descontoGeralValor > 0 && (
+                      <button
+                        type="button"
+                        onClick={controller.handleLimparDescontoGeral}
+                        className="text-[10px] font-mono text-[#ffb4ab] hover:text-[#93000a] transition-colors cursor-pointer"
+                      >
+                        Remover
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-2 bg-[#16130b] p-0.5 rounded-md border border-[#38342b] shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => controller.handleAlterarDescontoGeralTipo('valor_fixo')}
+                        className={`px-2.5 py-1 text-[11px] font-mono font-semibold rounded transition-all cursor-pointer ${
+                          controller.descontoGeralTipo === 'valor_fixo'
+                            ? 'bg-[#e9c340] text-[#3c2f00] shadow-xs'
+                            : 'text-[#99907b] hover:text-[#eae2d3]'
+                        }`}
+                      >
+                        R$
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => controller.handleAlterarDescontoGeralTipo('percentual')}
+                        className={`px-2.5 py-1 text-[11px] font-mono font-semibold rounded transition-all cursor-pointer ${
+                          controller.descontoGeralTipo === 'percentual'
+                            ? 'bg-[#e9c340] text-[#3c2f00] shadow-xs'
+                            : 'text-[#99907b] hover:text-[#eae2d3]'
+                        }`}
+                      >
+                        %
+                      </button>
+                    </div>
+
+                    <NumberInput
+                      min={0}
+                      max={controller.descontoGeralTipo === 'percentual' ? 100 : controller.basePosItens}
+                      step={controller.descontoGeralTipo === 'percentual' ? 1 : 5}
+                      value={controller.descontoGeralInput}
+                      onChange={controller.handleAlterarDescontoGeralValor}
+                      prefix={controller.descontoGeralTipo === 'percentual' ? '%' : 'R$'}
+                      placeholder={controller.descontoGeralTipo === 'percentual' ? '0' : '0,00'}
+                      disabled={controller.basePosItens <= 0}
+                      className="flex-1 h-8 bg-[#16130b]"
+                      inputClassName="py-1 text-xs font-mono"
+                    />
+                  </div>
+
+                  {controller.descontoGeralValor > 0 && (
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#e9c340] pt-0.5">
+                      <span>
+                        Desconto geral
+                        {controller.descontoGeralTipo === 'percentual'
+                          ? ` (${controller.descontoGeralInput}%)`
+                          : ''}
+                      </span>
+                      <span className="font-bold">- {formatCurrency(controller.descontoGeralValor)}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Total Geral */}

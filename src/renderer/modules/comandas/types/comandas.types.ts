@@ -16,7 +16,7 @@ export interface ComandasStoreState {
 export interface ComandasStoreActions {
   setFiltroStatus: (status: 'todas' | 'rascunho' | 'finalizada') => void;
   setBusca: (busca: string) => void;
-  carregarComandas: () => Promise<void>;
+  carregarComandas: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   setComandaAtivaView: (view: ComandaAtivaViewState | null) => void;
   adicionarOuAtualizarComanda: (item: ComandaListItem) => void;
   finalizarComanda: (dadosFinal: any) => Promise<{ comandaId: string; comandaNumero: string }>;

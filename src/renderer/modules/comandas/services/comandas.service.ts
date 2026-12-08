@@ -2,41 +2,53 @@ import { supabase } from '@shared/supabase/client';
 import type { ComandaListItem } from '../schemas/comanda.schema';
 
 export async function buscarComandas(): Promise<ComandaListItem[]> {
-  const { data, error } = await supabase
-    .from('comandas')
-    .select(`
-      id,
-      numero_sequencial,
-      status,
-      subtotal,
-      desconto,
-      valor_total,
-      created_at,
-      finalizada_em,
-      clientes (nome),
-      agendamentos (
-        id,
-        horario_inicio,
-        horario_fim,
-        profissionais (nome),
-        servicos (nome)
-      ),
-      comanda_itens (
-        id,
-        preco_unitario,
-        quantidade,
-        profissionais (nome),
-        servicos (nome)
-      )
-    `)
-    .order('created_at', { ascending: false });
+  const pageSize = 1000;
+  const todas: any[] = [];
+  let offset = 0;
 
-  if (error) {
-    console.error('Erro ao buscar comandas do Supabase:', error);
-    return [];
+  while (true) {
+    const { data, error } = await supabase
+      .from('comandas')
+      .select(`
+        id,
+        numero_sequencial,
+        status,
+        subtotal,
+        desconto,
+        valor_total,
+        created_at,
+        finalizada_em,
+        clientes (nome),
+        agendamentos (
+          id,
+          horario_inicio,
+          horario_fim,
+          profissionais (nome),
+          servicos (nome)
+        ),
+        comanda_itens (
+          id,
+          preco_unitario,
+          quantidade,
+          profissionais (nome),
+          servicos (nome)
+        )
+      `)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) {
+      console.error('Erro ao buscar comandas do Supabase:', error);
+      return [];
+    }
+
+    if (!data || data.length === 0) break;
+    todas.push(...data);
+    if (data.length < pageSize) break;
+    offset += pageSize;
   }
 
-  return (data ?? []).map((c: any) => {
+  return todas.map((c: any) => {
     const apt = Array.isArray(c.agendamentos) ? c.agendamentos[0] : c.agendamentos;
     const listaItens = Array.isArray(c.comanda_itens) ? c.comanda_itens : [];
     const nomesServicos = listaItens.map((it: any) => it.servicos?.nome).filter(Boolean);
@@ -86,6 +98,7 @@ export interface SalvarComandaPayload {
   observacoes?: string;
   subtotal: number;
   desconto: number;
+  descontoGeral?: number;
   valorTotal: number;
   itens?: Array<{
     id?: string;
@@ -182,18 +195,34 @@ export async function finalizarComandaNoSupabase(
   );
   const resolvedAgendamentoId = agendamentoIdsValidas[0] || null;
 
-  // Trava contra duplicidade de comanda para o mesmo agendamento
-  if (resolvedAgendamentoId) {
-    const { data: comandaJaExistente } = await supabase
-      .from('comandas')
-      .select('id, numero_sequencial, status')
-      .eq('agendamento_id', resolvedAgendamentoId)
-      .eq('status', 'finalizada')
-      .limit(1);
+  // Trava contra duplicidade considerando TODOS os agendamentos da comanda (inclusive unificados)
+  if (agendamentoIdsValidas.length > 0) {
+    const [{ data: comandaJaExistente }, { data: agJaVinculado }] = await Promise.all([
+      supabase
+        .from('comandas')
+        .select('id, numero_sequencial, status')
+        .in('agendamento_id', agendamentoIdsValidas)
+        .eq('status', 'finalizada')
+        .limit(1),
+      supabase
+        .from('agendamentos')
+        .select('id, observacoes')
+        .in('id', agendamentoIdsValidas)
+        .ilike('observacoes', '%[COMANDA:%')
+        .limit(1),
+    ]);
 
     if (comandaJaExistente && comandaJaExistente.length > 0) {
       const numExistente = `#${String(comandaJaExistente[0].numero_sequencial || 1).padStart(4, '0')}`;
-      throw new Error(`Este agendamento já foi finalizado na Comanda ${numExistente}.`);
+      throw new Error(
+        `Um ou mais agendamentos já foram finalizados na Comanda ${numExistente} (possivelmente no outro computador). Atualize a tela para conferir.`
+      );
+    }
+
+    if (agJaVinculado && agJaVinculado.length > 0) {
+      throw new Error(
+        'Um dos agendamentos unificados já foi vinculado a outra comanda finalizada. Atualize a tela para conferir.'
+      );
     }
   }
 
@@ -234,46 +263,56 @@ export async function finalizarComandaNoSupabase(
     };
   });
 
-  const pagamentosResolvidos = (payload.pagamentos || []).map((pg) => {
-    let formaPg: 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debito' = 'pix';
-    let detalheConta: string | undefined = undefined;
+  const pagamentosResolvidos = (payload.pagamentos || [])
+    .filter((pg) => Number(pg.valor || 0) > 0)
+    .map((pg) => {
+      let formaPg: 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debito' = 'pix';
+      let detalheConta: string | undefined = pg.detalheConta;
 
-    switch (pg.forma) {
-      case 'pix_bricia':
-        formaPg = 'pix';
-        detalheConta = 'PIX Bricia';
-        break;
-      case 'pix_flavia':
-        formaPg = 'pix';
-        detalheConta = 'PIX Flavia';
-        break;
-      case 'credito':
-        formaPg = 'cartao_credito';
-        break;
-      case 'debito':
-        formaPg = 'cartao_debito';
-        break;
-      case 'dinheiro':
-        formaPg = 'dinheiro';
-        break;
-      default:
-        formaPg = 'pix';
-    }
+      switch (pg.forma) {
+        case 'pix_bricia':
+          formaPg = 'pix';
+          detalheConta = 'PIX Bricia';
+          break;
+        case 'pix_flavia':
+          formaPg = 'pix';
+          detalheConta = 'PIX Flavia';
+          break;
+        case 'credito':
+        case 'cartao_credito':
+          formaPg = 'cartao_credito';
+          break;
+        case 'debito':
+        case 'cartao_debito':
+          formaPg = 'cartao_debito';
+          break;
+        case 'dinheiro':
+          formaPg = 'dinheiro';
+          break;
+        default:
+          formaPg = 'pix';
+      }
 
-    return {
-      forma_pagamento: formaPg,
-      valor: pg.valor,
-      detalhe_conta: detalheConta || null,
-    };
-  });
+      return {
+        forma_pagamento: formaPg,
+        valor: Number(pg.valor),
+        detalhe_conta: detalheConta || null,
+      };
+    });
+
+  if (Number(payload.valorTotal || 0) > 0 && pagamentosResolvidos.length === 0) {
+    throw new Error('Selecione uma forma de pagamento válida antes de finalizar a comanda.');
+  }
 
   // 4. Executa a finalização atômica via RPC no Supabase
   const rpcPayload = {
     cliente_id: resolvedClienteId,
     agendamento_id: resolvedAgendamentoId,
+    agendamento_ids: agendamentoIdsValidas,
     caixa_id: caixaAtivo?.id || null,
     subtotal: payload.subtotal,
     desconto: payload.desconto,
+    desconto_geral: Number(payload.descontoGeral || 0),
     valor_total: payload.valorTotal,
     itens: itensResolvidos,
     pagamentos: pagamentosResolvidos,
@@ -297,10 +336,13 @@ export async function finalizarComandaNoSupabase(
     };
   }
 
-  // Se o erro for de regra de negócio (ex: cupom já utilizado, não é aniversariante), relança o erro
+  // Se o erro for de regra de negócio (ex: cupom já utilizado, comanda duplicada), relança com mensagem limpa
   if (rpcError && !rpcError.message.includes('does not exist') && rpcError.code !== '42883') {
     console.error('Erro na RPC finalizar_comanda_atomica:', rpcError);
-    throw new Error(rpcError.message);
+    const msgLimpa = rpcError.message.includes('COMANDA_DUPLICADA:')
+      ? rpcError.message.split('COMANDA_DUPLICADA:')[1].trim()
+      : rpcError.message;
+    throw new Error(msgLimpa);
   }
 
   // 5. Fallback para inserção direta caso a migration da RPC ainda não tenha sido rodada no banco
@@ -331,17 +373,27 @@ export async function finalizarComandaNoSupabase(
   const comandaNumero = `#${numFormatado}`;
 
   if (itensResolvidos.length > 0) {
-    const itensParaInserir = itensResolvidos.map((it) => {
+    // Pré-calcula a base líquida pós-desconto de itens para rateio proporcional do desconto geral (Opção B)
+    const itensComLiquido = itensResolvidos.map((it) => {
       const valBruto = it.valor_unitario * it.quantidade;
       let descVal = 0;
       if (it.desconto_tipo === 'percentual' && it.desconto_valor) {
-        descVal = valBruto * (it.desconto_valor / 100);
+        descVal = valBruto * (Math.min(100, it.desconto_valor) / 100);
       } else if (it.desconto_tipo === 'valor_fixo' && it.desconto_valor) {
         descVal = Math.min(valBruto, it.desconto_valor);
       }
       const valLiquido = Math.max(0, valBruto - descVal);
-      // Opção B: comissão calculada sobre o valor líquido
-      const valComissao = valLiquido * (it.comissao_percentual / 100);
+      return { it, valLiquido };
+    });
+
+    const basePosItens = itensComLiquido.reduce((acc, cur) => acc + cur.valLiquido, 0);
+    const descontoGeralEfetivo = Math.min(basePosItens, Math.max(0, Number(payload.descontoGeral || 0)));
+    const fatorLiquidoGeral = basePosItens > 0 ? Math.max(0, (basePosItens - descontoGeralEfetivo) / basePosItens) : 1;
+
+    const itensParaInserir = itensComLiquido.map(({ it, valLiquido }) => {
+      const valLiquidoFinal = Number((valLiquido * fatorLiquidoGeral).toFixed(2));
+      // Opção B: comissão calculada sobre o valor líquido final
+      const valComissao = Number((valLiquidoFinal * (it.comissao_percentual / 100)).toFixed(2));
 
       return {
         comanda_id: comandaId,
@@ -378,9 +430,19 @@ export async function finalizarComandaNoSupabase(
       detalhe_conta: pg.detalhe_conta,
     }));
 
-    const { error: errPg } = await supabase.from('comanda_pagamentos').insert(pagamentosParaInserir);
+    let { error: errPg } = await supabase.from('comanda_pagamentos').insert(pagamentosParaInserir);
+    if (errPg && (errPg.message?.includes('detalhe_conta') || errPg.code === '42703')) {
+      console.warn('Coluna detalhe_conta ausente em comanda_pagamentos. Tentando inserção sem detalhe_conta...');
+      const pagamentosLegado = pagamentosParaInserir.map(({ detalhe_conta, ...resto }) => resto);
+      const retryPg = await supabase.from('comanda_pagamentos').insert(pagamentosLegado);
+      errPg = retryPg.error;
+    }
+
     if (errPg) {
       console.error('Erro ao salvar pagamentos da comanda:', errPg);
+      throw new Error(
+        `A comanda foi criada, mas não foi possível registrar a forma de pagamento no banco (${errPg.message}). Verifique as políticas RLS da tabela comanda_pagamentos.`
+      );
     }
   }
 

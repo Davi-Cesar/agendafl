@@ -23,7 +23,11 @@ export type Cliente = z.infer<typeof ClienteSchema>;
 export const CriarClienteDTOSchema = z.object({
   nome: z.string().min(2, 'Nome é obrigatório'),
   telefone: z.string().min(8, 'Telefone é obrigatório'),
-  dataNascimento: z.string().optional().nullable(),
+  dataNascimento: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data de aniversário inválida')
+    .optional()
+    .nullable(),
   cpf: z.string().optional().nullable(),
   observacoes: z.string().optional().nullable(),
   status: ClienteStatusSchema.default('ativo'),

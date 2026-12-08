@@ -1,6 +1,7 @@
 import React from 'react';
 import { useModalAddExcecaoController } from './controller';
 import { DatePicker } from '@shared/ui/DatePicker';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalAddExcecao() {
   const controller = useModalAddExcecaoController();
@@ -10,6 +11,8 @@ export function ModalAddExcecao() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 font-inter text-[#eae2d3]">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <ModalProgressBar ativo={controller.salvando} mensagem="Salvando exceção de horário..." />
+
         {/* Cabeçalho */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#110e06] border-b border-[#38342b]">
           <div>

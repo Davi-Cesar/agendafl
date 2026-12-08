@@ -1,5 +1,6 @@
 import React from 'react';
 import { useProfissionaisViewController } from './controller';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 import { ModalNovoProfissional } from '../../components/ModalNovoProfissional';
 import { ModalServicosProfissional } from '../../components/ModalServicosProfissional';
 import { ModalAddExcecao } from '../../components/ModalAddExcecao';
@@ -273,7 +274,12 @@ export function ProfissionaisView() {
 
               {/* Seção: Horários de Trabalho */}
               <div className="space-y-4">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-[#1f1b13]/60 border border-[#38342b] rounded-xl p-4">
+                <div className="bg-[#1f1b13]/60 border border-[#38342b] rounded-xl overflow-hidden">
+                  <ModalProgressBar
+                    ativo={controller.salvandoHorarios}
+                    mensagem="Salvando horários de trabalho..."
+                  />
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-lg bg-[#e9c340]/15 border border-[#e9c340]/30 flex items-center justify-center text-[#e9c340]">
@@ -374,6 +380,7 @@ export function ProfissionaisView() {
                       {controller.salvandoHorarios ? 'Salvando...' : 'Salvar Horários'}
                     </button>
                   </div>
+                </div>
                 </div>
 
                 {/* Grade Elegante e Responsiva de Cards dos Dias da Semana */}

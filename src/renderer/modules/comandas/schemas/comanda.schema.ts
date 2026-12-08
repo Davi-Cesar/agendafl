@@ -23,6 +23,12 @@ export const DescontoItemSchema = z.object({
 });
 export type DescontoItem = z.infer<typeof DescontoItemSchema>;
 
+export const DescontoComandaSchema = z.object({
+  tipo: DescontoTipoSchema,
+  valor: z.number().min(0, 'Valor de desconto deve ser maior ou igual a zero'),
+});
+export type DescontoComanda = z.infer<typeof DescontoComandaSchema>;
+
 export const ComandaItemSchema = z.object({
   id: z.string(),
   agendamentoId: z.string().optional(),

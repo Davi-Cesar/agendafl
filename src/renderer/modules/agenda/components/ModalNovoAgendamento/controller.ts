@@ -21,7 +21,8 @@ export function useModalNovoAgendamentoController() {
   const criarAgendamento = useAgendaStore((s) => s.criarAgendamento);
   const carregando = useAgendaStore((s) => s.carregando);
 
-  const [clienteNome, setClienteNome] = useState('');
+  const [clienteIdSelecionado, setClienteIdSelecionado] = useState<string | undefined>(undefined);
+  const [clienteNome, setClienteNomeState] = useState('');
   const [servico, setServico] = useState('');
   const [profissionalId, setProfissionalId] = useState('');
   const [data, setData] = useState(dataSelecionada);
@@ -31,8 +32,15 @@ export function useModalNovoAgendamentoController() {
   const [servicosList, setServicosList] = useState<ServicoItem[]>([]);
   const [carregandoServicos, setCarregandoServicos] = useState(false);
   const [clientesList, setClientesList] = useState<Array<{ id: string; nome: string; telefone: string }>>([]);
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
   const [autocompleteVisible, setAutocompleteVisible] = useState(false);
   const servicosReqIdRef = useRef(0);
+  const clientesReqIdRef = useRef(0);
+
+  const setClienteNome = useCallback((valor: string) => {
+    setClienteNomeState(valor);
+    setClienteIdSelecionado(undefined);
+  }, []);
 
   const carregarServicosDoProfissional = useCallback(async (profId: string, manterSeExistir?: string) => {
     const reqId = ++servicosReqIdRef.current;
@@ -66,7 +74,9 @@ export function useModalNovoAgendamentoController() {
   useEffect(() => {
     if (aberto) {
       const profInicial = prefill?.profissionalId || (profissionais[0]?.id ?? '');
-      setClienteNome('');
+      setClienteNomeState('');
+      setClienteIdSelecionado(undefined);
+      setClientesList([]);
       setServico('');
       setServicosList([]);
       setObservacoes('');
@@ -75,11 +85,41 @@ export function useModalNovoAgendamentoController() {
       setHorarioInicio(prefill?.horario || '09:00');
       setData(prefill?.data || dataSelecionada);
 
-      // Carrega apenas serviços vinculados ao profissional selecionado e clientes ativos
+      // Carrega apenas serviços vinculados ao profissional selecionado
       carregarServicosDoProfissional(profInicial);
-      agendaService.buscarClientes().then(setClientesList);
     }
   }, [aberto, prefill, profissionais, dataSelecionada, carregarServicosDoProfissional]);
+
+  // Busca sob demanda no Supabase conforme o usuário digita no campo de cliente (suporta 9.000+ clientes sem corte)
+  useEffect(() => {
+    if (!aberto) return;
+    const termo = clienteNome.trim();
+    if (!termo || clienteIdSelecionado) {
+      setClientesList([]);
+      setBuscandoClientes(false);
+      return;
+    }
+
+    const reqId = ++clientesReqIdRef.current;
+    setBuscandoClientes(true);
+
+    const timer = setTimeout(() => {
+      agendaService
+        .buscarClientesPorTermo(termo, 25)
+        .then((res) => {
+          if (clientesReqIdRef.current === reqId) {
+            setClientesList(res);
+          }
+        })
+        .finally(() => {
+          if (clientesReqIdRef.current === reqId) {
+            setBuscandoClientes(false);
+          }
+        });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [aberto, clienteNome, clienteIdSelecionado]);
 
   const handleProfissionalChange = useCallback(
     (novoProfId: string) => {
@@ -130,14 +170,11 @@ export function useModalNovoAgendamentoController() {
     return !atendePadrao || isBloqueadoOuExtra;
   }, [profissionalId, data, horarioInicio, horariosMap, excecoesMap]);
 
-  const matchesAutocomplete = clientesList.filter(
-    (c) =>
-      clienteNome.trim() &&
-      (c.nome.toLowerCase().includes(clienteNome.toLowerCase()) || c.telefone.includes(clienteNome))
-  );
+  const matchesAutocomplete = clienteNome.trim() ? clientesList : [];
 
-  const handleSelectCliente = useCallback((nome: string) => {
-    setClienteNome(nome);
+  const handleSelectCliente = useCallback((item: { id: string; nome: string }) => {
+    setClienteNomeState(item.nome);
+    setClienteIdSelecionado(item.id);
     setAutocompleteVisible(false);
   }, []);
 
@@ -151,6 +188,7 @@ export function useModalNovoAgendamentoController() {
       const horarioFim = calcularHorarioFim(horarioInicio, duracao);
 
       const inputRaw: CriarAgendamentoInput = {
+        clienteId: clienteIdSelecionado,
         clienteNome,
         servico,
         profissionalId,
@@ -171,7 +209,7 @@ export function useModalNovoAgendamentoController() {
         }
       }
     },
-    [clienteNome, servico, profissionalId, data, horarioInicio, observacoes, servicosList, criarAgendamento]
+    [clienteIdSelecionado, clienteNome, servico, profissionalId, data, horarioInicio, observacoes, servicosList, criarAgendamento]
   );
 
   return {
@@ -179,6 +217,7 @@ export function useModalNovoAgendamentoController() {
     profissionais,
     servicosList,
     carregandoServicos,
+    buscandoClientes,
     clienteNome,
     setClienteNome,
     servico,

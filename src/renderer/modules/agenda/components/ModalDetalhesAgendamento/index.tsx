@@ -1,6 +1,7 @@
 import React from 'react';
 import { useModalDetalhesAgendamentoController } from './controller';
 import { hexToRgba } from '../../store/statusCores.store';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalDetalhesAgendamento() {
   const controller = useModalDetalhesAgendamentoController();
@@ -13,7 +14,13 @@ export function ModalDetalhesAgendamento() {
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
-      <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-md shadow-2xl p-6 font-inter text-[#eae2d3] relative animate-in fade-in zoom-in duration-150">
+      <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-md shadow-2xl p-6 font-inter text-[#eae2d3] relative overflow-hidden animate-in fade-in zoom-in duration-150">
+        <ModalProgressBar
+          ativo={controller.salvandoEdicao}
+          mensagem="Salvando alterações do agendamento..."
+          className="-mx-6 -mt-6 mb-4"
+        />
+
         <div className="flex items-center justify-between border-b border-[#38342b] pb-3 mb-4">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="font-sora font-semibold text-lg text-[#eae2d3]">

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Cliente, HistoricoClienteItem } from '../schemas/cliente.schema';
 import type { AbaClientes } from '../types/clientes.types';
 import * as service from '../services/clientes.service';
+import { getDataHojeLocal } from '@shared/lib/formatters';
 
 interface ClientesStore {
   clientes: Cliente[];
@@ -39,7 +40,7 @@ interface ClientesStore {
   setPaginaAtual: (pagina: number) => void;
   setItensPorPagina: (itens: number) => void;
 
-  carregarClientes: () => Promise<void>;
+  carregarClientes: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   salvarCliente: (dados: Partial<Cliente>) => Promise<Cliente>;
   excluirCliente: (id: string) => Promise<void>;
   carregarHistoricoCliente: (clienteId: string) => Promise<void>;
@@ -53,7 +54,7 @@ interface ClientesStore {
   fecharModais: () => void;
 }
 
-const hojeStr = new Date().toISOString().split('T')[0];
+const hojeStr = getDataHojeLocal();
 
 export const useClientesStore = create<ClientesStore>((set, get) => ({
   clientes: [],
@@ -110,8 +111,11 @@ export const useClientesStore = create<ClientesStore>((set, get) => ({
     get().carregarClientes();
   },
 
-  carregarClientes: async () => {
-    set({ carregando: true, erro: null });
+  carregarClientes: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true, erro: null });
+    }
     try {
       const { busca, paginaAtual, itensPorPagina, dataAniversariantes } = get();
       
@@ -123,11 +127,11 @@ export const useClientesStore = create<ClientesStore>((set, get) => ({
         totalClientes: resGeral.total,
         aniversariantes: resAniv,
         totalAniversariantesCount: resAniv.length,
-        carregando: false,
+        ...(silencioso ? {} : { carregando: false }),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao carregar clientes';
-      set({ erro: message, carregando: false });
+      set(silencioso ? { erro: message } : { erro: message, carregando: false });
     }
   },
 

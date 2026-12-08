@@ -1,4 +1,9 @@
 import type { Profissional } from '../schemas/agendamento.schema';
+import {
+  CHAVE_ORDEM_PROFISSIONAIS,
+  buscarConfiguracaoRemota,
+  salvarConfiguracaoRemota,
+} from '@shared/lib/configuracoes.service';
 
 const STORAGE_KEY_ORDEM = 'agendafl_profissionais_ordem';
 
@@ -14,20 +19,41 @@ export function obterOrdemSalva(): string[] {
   }
 }
 
-export function salvarOrdem(ordemIds: string[]): void {
+function salvarOrdemLocal(ordemIds: string[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY_ORDEM, JSON.stringify(ordemIds));
+    if (ordemIds.length === 0) {
+      localStorage.removeItem(STORAGE_KEY_ORDEM);
+    } else {
+      localStorage.setItem(STORAGE_KEY_ORDEM, JSON.stringify(ordemIds));
+    }
   } catch (err) {
     console.error('Erro ao salvar ordem de profissionais no localStorage:', err);
   }
 }
 
+export function salvarOrdem(ordemIds: string[]): void {
+  salvarOrdemLocal(ordemIds);
+  void salvarConfiguracaoRemota(CHAVE_ORDEM_PROFISSIONAIS, ordemIds);
+}
+
 export function limparOrdemSalva(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY_ORDEM);
-  } catch (err) {
-    console.error('Erro ao limpar ordem de profissionais do localStorage:', err);
+  salvarOrdemLocal([]);
+  void salvarConfiguracaoRemota(CHAVE_ORDEM_PROFISSIONAIS, []);
+}
+
+export async function sincronizarOrdemProfissionaisRemota(): Promise<string[] | null> {
+  const { encontrada, valor } = await buscarConfiguracaoRemota<string[]>(CHAVE_ORDEM_PROFISSIONAIS);
+  if (encontrada && Array.isArray(valor)) {
+    const limpa = valor.filter((id) => typeof id === 'string');
+    salvarOrdemLocal(limpa);
+    return limpa;
   }
+
+  const local = obterOrdemSalva();
+  if (local.length > 0) {
+    await salvarConfiguracaoRemota(CHAVE_ORDEM_PROFISSIONAIS, local);
+  }
+  return null;
 }
 
 export function aplicarOrdemSalva(profs: Profissional[], ordemIds?: string[]): Profissional[] {

@@ -4,3 +4,5 @@ dist/
 *.d.ts.map
 .env
 release/
+docs/clientes_supabase_todos.json
+docs/data/clientes_extraidos.json

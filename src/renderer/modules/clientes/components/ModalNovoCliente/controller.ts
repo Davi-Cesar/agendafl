@@ -1,7 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useClientesStore } from '../../store/clientes.store';
 import { CriarClienteDTOSchema, type ClienteStatus } from '../../schemas/cliente.schema';
-import { formatarCelular, formatarCPF, apenasDigitos, formatarNomeProprio } from '@shared/lib/formatters';
+import {
+  formatarCelular,
+  formatarCPF,
+  apenasDigitos,
+  formatarNomeProprio,
+  formatarDiaMesInput,
+  extrairDiaMesDeISO,
+  converterDiaMesParaISO,
+} from '@shared/lib/formatters';
 
 export function useModalNovoClienteController() {
   const modalAberto = useClientesStore((s) => s.modalNovoAberto);
@@ -13,7 +21,7 @@ export function useModalNovoClienteController() {
   const [nome, setNomeState] = useState('');
   const setNome = (valor: string) => setNomeState(formatarNomeProprio(valor));
   const [telefone, setTelefone] = useState('');
-  const [dataNascimento, setDataNascimento] = useState('');
+  const [aniversarioDiaMes, setAniversarioDiaMes] = useState('');
   const [cpf, setCpf] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [status, setStatus] = useState<ClienteStatus>('ativo');
@@ -24,14 +32,14 @@ export function useModalNovoClienteController() {
       if (clienteParaEditar) {
         setNome(clienteParaEditar.nome || '');
         setTelefone(formatarCelular(clienteParaEditar.telefone));
-        setDataNascimento(clienteParaEditar.dataNascimento || '');
+        setAniversarioDiaMes(extrairDiaMesDeISO(clienteParaEditar.dataNascimento));
         setCpf(formatarCPF(clienteParaEditar.cpf));
         setObservacoes(clienteParaEditar.observacoes || '');
         setStatus(clienteParaEditar.status || 'ativo');
       } else {
         setNome('');
         setTelefone('');
-        setDataNascimento('');
+        setAniversarioDiaMes('');
         setCpf('');
         setObservacoes('');
         setStatus('ativo');
@@ -44,20 +52,38 @@ export function useModalNovoClienteController() {
     setTelefone(formatarCelular(value));
   };
 
+  const handleAniversarioChange = (value: string) => {
+    setAniversarioDiaMes(formatarDiaMesInput(value));
+  };
+
   const handleCpfChange = (value: string) => {
     setCpf(formatarCPF(value));
   };
 
   const handleSalvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErro(null);
 
     const telefoneCru = apenasDigitos(telefone);
     const cpfCru = apenasDigitos(cpf);
+    const aniversarioLimpo = aniversarioDiaMes.trim();
+
+    let dataNascimentoISO: string | null = null;
+    if (aniversarioLimpo) {
+      const anoOriginal = clienteParaEditar?.dataNascimento
+        ? Number(clienteParaEditar.dataNascimento.split('-')[0])
+        : undefined;
+      dataNascimentoISO = converterDiaMesParaISO(aniversarioLimpo, anoOriginal);
+      if (!dataNascimentoISO) {
+        setErro('Informe um aniversário válido no formato DD/MM (ex: 15/08).');
+        return;
+      }
+    }
 
     const parseResult = CriarClienteDTOSchema.safeParse({
       nome: nome.trim(),
       telefone: telefoneCru,
-      dataNascimento: dataNascimento || null,
+      dataNascimento: dataNascimentoISO,
       cpf: cpfCru || null,
       observacoes: observacoes.trim() || null,
       status,
@@ -86,8 +112,8 @@ export function useModalNovoClienteController() {
     setNome,
     telefone,
     setTelefone: handleTelefoneChange,
-    dataNascimento,
-    setDataNascimento,
+    aniversarioDiaMes,
+    setAniversarioDiaMes: handleAniversarioChange,
     cpf,
     setCpf: handleCpfChange,
     observacoes,

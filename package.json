@@ -1,6 +1,6 @@
 {
   "name": "agendafl",
-  "version": "1.2.0",
+  "version": "1.2.4",
   "description": "Agenda FL — Aplicativo Desktop de Agenda e Gestão para Estética e Beleza",
   "main": "dist/main/main.js",
   "scripts": {
@@ -11,6 +11,7 @@
     "serve": "node server.js",
     "watch": "tsc --watch",
     "dist": "npm run build && electron-builder --win --publish never",
+    "publish:github": "npm run build && electron-builder --win --publish always",
     "publish:update": "node scripts/publish-update.js",
     "release": "npm run dist && npm run publish:update"
   },
@@ -70,8 +71,9 @@
     },
     "publish": [
       {
-        "provider": "generic",
-        "url": "https://jwtvrbifxeaudizamunl.supabase.co/storage/v1/object/public/updates"
+        "provider": "github",
+        "owner": "Davi-Cesar",
+        "repo": "agendafl"
       }
     ]
   }

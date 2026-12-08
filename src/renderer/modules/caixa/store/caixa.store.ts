@@ -43,8 +43,11 @@ export const useCaixaStore = create<CaixaStore>((set, get) => ({
   abrirModalFechar: () => set({ modalFecharAberto: true }),
   fecharModalFechar: () => set({ modalFecharAberto: false }),
 
-  carregarCaixa: async () => {
-    set({ carregando: true, erro: null });
+  carregarCaixa: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true, erro: null });
+    }
     try {
       const caixa = await caixaService.buscarCaixaAtivo();
       if (!caixa) {
@@ -54,7 +57,8 @@ export const useCaixaStore = create<CaixaStore>((set, get) => ({
           comissoes: [],
           totaisMeios: TOTAIS_ZERADOS,
           totaisPix: [],
-          carregando: false,
+          modalFecharAberto: false,
+          ...(silencioso ? {} : { carregando: false }),
         });
         return;
       }
@@ -66,11 +70,16 @@ export const useCaixaStore = create<CaixaStore>((set, get) => ({
         comissoes,
         totaisMeios: totais,
         totaisPix,
-        carregando: false,
+        modalAbrirAberto: false,
+        ...(silencioso ? {} : { carregando: false }),
       });
     } catch (err: any) {
       console.error('Erro ao carregar caixa:', err);
-      set({ carregando: false, erro: err?.message || 'Erro ao carregar dados do caixa' });
+      set(
+        silencioso
+          ? { erro: err?.message || 'Erro ao carregar dados do caixa' }
+          : { carregando: false, erro: err?.message || 'Erro ao carregar dados do caixa' }
+      );
     }
   },
 
@@ -82,6 +91,7 @@ export const useCaixaStore = create<CaixaStore>((set, get) => ({
       set({ modalAbrirAberto: false, carregando: false });
     } catch (err: any) {
       console.error('Erro ao abrir caixa:', err);
+      await get().carregarCaixa({ silencioso: true });
       set({ carregando: false, erro: err?.message || 'Erro ao abrir caixa' });
       throw err;
     }
@@ -102,19 +112,28 @@ export const useCaixaStore = create<CaixaStore>((set, get) => ({
       set({ modalFecharAberto: false, carregando: false });
     } catch (err: any) {
       console.error('Erro ao fechar caixa:', err);
+      await get().carregarCaixa({ silencioso: true });
+      await get().carregarHistorico({ silencioso: true });
       set({ carregando: false, erro: err?.message || 'Erro ao fechar caixa' });
       throw err;
     }
   },
 
-  carregarHistorico: async () => {
-    set({ carregando: true, erro: null });
+  carregarHistorico: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true, erro: null });
+    }
     try {
       const list = await caixaService.buscarHistoricoCaixasFechados();
-      set({ historicoCaixas: list, carregando: false });
+      set({ historicoCaixas: list, ...(silencioso ? {} : { carregando: false }) });
     } catch (err: any) {
       console.error('Erro ao carregar histórico de caixas:', err);
-      set({ carregando: false, erro: err?.message || 'Erro ao carregar histórico' });
+      set(
+        silencioso
+          ? { erro: err?.message || 'Erro ao carregar histórico' }
+          : { carregando: false, erro: err?.message || 'Erro ao carregar histórico' }
+      );
     }
   },
 

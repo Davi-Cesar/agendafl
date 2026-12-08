@@ -11,9 +11,11 @@ import { ProfissionaisView } from '@modules/profissionais';
 import { TitleBar } from '@shared/ui/TitleBar';
 import { UpdateBanner } from '@shared/ui/UpdateBanner';
 import { iniciarMonitoramentoAtualizacao } from '@shared/lib/update.store';
+import { iniciarSincronizacaoRealtime } from '@shared/lib/realtime.store';
 
-// Assina os eventos de atualização OTA do Electron uma única vez (no-op no navegador).
+// Assina eventos globais do app uma única vez no bootstrap (no-op fora do ambiente alvo).
 iniciarMonitoramentoAtualizacao();
+iniciarSincronizacaoRealtime();
 
 function App() {
   const currentRoute = useRouterStore((s) => s.currentRoute);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useModalNovoClienteController } from './controller';
-import { DatePicker } from '@shared/ui/DatePicker';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalNovoCliente() {
   const controller = useModalNovoClienteController();
@@ -10,6 +10,11 @@ export function ModalNovoCliente() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 font-inter text-[#eae2d3]">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <ModalProgressBar
+          ativo={controller.salvando}
+          mensagem={controller.isEdicao ? 'Salvando alterações do cliente...' : 'Cadastrando cliente...'}
+        />
+
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#110e06] border-b border-[#38342b]">
           <h2 className="font-sora font-bold text-lg text-[#eae2d3]">
@@ -64,12 +69,15 @@ export function ModalNovoCliente() {
             </div>
 
             <div>
-              <label className="block text-xs font-mono text-[#99907b] mb-1">DATA DE NASCIMENTO</label>
-              <DatePicker
-                value={controller.dataNascimento}
-                onChange={(val) => controller.setDataNascimento(val)}
-                maxDate={new Date()}
-                placeholder="dd/mm/aaaa"
+              <label className="block text-xs font-mono text-[#99907b] mb-1">ANIVERSÁRIO (DIA/MÊS)</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="dd/mm"
+                value={controller.aniversarioDiaMes}
+                onChange={(e) => controller.setAniversarioDiaMes(e.target.value)}
+                className="w-full bg-[#110e06] border border-[#38342b] focus:border-[#e9c340] outline-none rounded-md px-3.5 py-2 text-xs font-mono text-[#eae2d3]"
               />
             </div>
           </div>

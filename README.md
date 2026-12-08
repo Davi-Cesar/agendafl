@@ -40,4 +40,12 @@ npm run watch
 | Validação | Zod 3.x |
 | Estado | Zustand 4.x |
 | Backend/API | Supabase |
-| Estilização | CSS Vanilla |
+| Estilização | CSS Vanilla + Tailwind CSS |
+
+## Documentação
+
+- [Controle de Versões e Releases](docs/versoes.md)
+- [Arquitetura](docs/arquitetura.md)
+- [Modelagem do Banco de Dados](docs/modelagem_banco_de_dados.md)
+- [Regras de Negócio](docs/Regras_de_Negocio_Agenda.md)
+- [Boas Práticas React Effects](docs/boas_praticas_react_effects.md)

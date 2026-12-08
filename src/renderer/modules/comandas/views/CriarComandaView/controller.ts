@@ -50,6 +50,10 @@ export function useCriarComandaViewController(dados: any) {
   const [salvandoFinalizacao, setSalvandoFinalizacao] = useState<boolean>(false);
   const [erroFinalizacao, setErroFinalizacao] = useState<string | null>(null);
 
+  // Controle de Desconto Geral da Comanda (antes de finalizar)
+  const [descontoGeralTipo, setDescontoGeralTipoState] = useState<DescontoTipo>('valor_fixo');
+  const [descontoGeralInput, setDescontoGeralInput] = useState<number>(0);
+
   // Controle de Formas de Pagamento (Forma Única vs 2 Formas)
   const [dividirPagamento, setDividirPagamentoState] = useState<boolean>(false);
   const [formaPagamento1, setFormaPagamento1] = useState<FormaPagamentoTipo>('pix_bricia');
@@ -58,10 +62,49 @@ export function useCriarComandaViewController(dados: any) {
   const [formaPagamento2, setFormaPagamento2] = useState<FormaPagamentoTipo>('dinheiro');
   const [valorForma2, setValorForma2] = useState<number>(0);
 
-  // Cálculo consolidado de valores
-  const { subtotal, descontos, total } = useMemo(() => {
-    return calcularTotaisComanda(itens);
-  }, [itens]);
+  // Cálculo consolidado de valores (itens + desconto geral da comanda)
+  const { subtotal, descontosItens, descontoGeralValor, basePosItens, descontos, total } = useMemo(() => {
+    return calcularTotaisComanda(
+      itens,
+      descontoGeralInput > 0
+        ? { tipo: descontoGeralTipo, valor: descontoGeralInput }
+        : null
+    );
+  }, [itens, descontoGeralTipo, descontoGeralInput]);
+
+  const handleAlterarDescontoGeralTipo = useCallback((novoTipo: DescontoTipo) => {
+    setDescontoGeralTipoState(novoTipo);
+    setDescontoGeralInput(0);
+  }, []);
+
+  const handleAlterarDescontoGeralValor = useCallback(
+    (valor: number) => {
+      if (isNaN(valor) || valor <= 0) {
+        setDescontoGeralInput(0);
+        return;
+      }
+      if (descontoGeralTipo === 'percentual') {
+        setDescontoGeralInput(Math.min(100, Number(valor.toFixed(2))));
+      } else {
+        setDescontoGeralInput(Math.min(basePosItens, Number(valor.toFixed(2))));
+      }
+    },
+    [descontoGeralTipo, basePosItens]
+  );
+
+  const handleLimparDescontoGeral = useCallback(() => {
+    setDescontoGeralInput(0);
+  }, []);
+
+  // Mantém a soma das 2 formas de pagamento sincronizada quando o total muda (ex.: desconto ou item alterado)
+  useEffect(() => {
+    if (!dividirPagamento) return;
+    setValorForma1((prev1) => {
+      const clamped1 = Number(Math.min(Math.max(0, prev1), total).toFixed(2));
+      setValorForma2(Number(Math.max(0, total - clamped1).toFixed(2)));
+      return clamped1;
+    });
+  }, [total, dividirPagamento]);
 
   const setDividirPagamento = useCallback((dividir: boolean) => {
     setDividirPagamentoState(dividir);
@@ -237,13 +280,16 @@ export function useCriarComandaViewController(dados: any) {
         }
       }
 
-      // Monta o payload de pagamentos
-      const pagamentos = dividirPagamento
-        ? [
-            { forma: formaPagamento1, valor: Number(valorForma1) },
-            { forma: formaPagamento2, valor: Number(valorForma2) },
-          ]
-        : [{ forma: formaPagamento1, valor: total }];
+      // Monta o payload de pagamentos (ignora pagamentos com valor 0 em divisão, mantendo ao menos o principal quando total > 0)
+      const pagamentos =
+        total <= 0
+          ? []
+          : dividirPagamento
+          ? [
+              { forma: formaPagamento1, valor: Number(valorForma1) },
+              { forma: formaPagamento2, valor: Number(valorForma2) },
+            ].filter((p) => p.valor > 0)
+          : [{ forma: formaPagamento1, valor: total }];
 
       const agendamentoIdsAtivos = Array.from(
         new Set(
@@ -271,6 +317,7 @@ export function useCriarComandaViewController(dados: any) {
         comandaStatus: 'finalizada',
         subtotal,
         desconto: descontos,
+        descontoGeral: descontoGeralValor,
         valorTotal: total,
         itens,
         pagamentos,
@@ -317,6 +364,7 @@ export function useCriarComandaViewController(dados: any) {
     total,
     subtotal,
     descontos,
+    descontoGeralValor,
     itens,
     vincularComanda,
     atualizarStatusComandaVinc,
@@ -340,6 +388,14 @@ export function useCriarComandaViewController(dados: any) {
     observacoes,
     setObservacoes,
     subtotal,
+    descontosItens,
+    descontoGeralTipo,
+    descontoGeralInput,
+    descontoGeralValor,
+    basePosItens,
+    handleAlterarDescontoGeralTipo,
+    handleAlterarDescontoGeralValor,
+    handleLimparDescontoGeral,
     desconto: descontos,
     total,
     elegibilidadeAniversario,

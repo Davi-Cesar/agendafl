@@ -1,6 +1,7 @@
 import React from 'react';
 import { useModalNovoServicoController } from './controller';
 import { NumberInput } from '@shared/ui/NumberInput';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalNovoServico() {
   const controller = useModalNovoServicoController();
@@ -10,6 +11,11 @@ export function ModalNovoServico() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 sm:p-6 font-inter text-[#eae2d3]">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <ModalProgressBar
+          ativo={controller.salvando}
+          mensagem={controller.isEdicao ? 'Salvando alterações do serviço...' : 'Cadastrando serviço...'}
+        />
+
         {/* Header */}
         <div className="flex items-center justify-between px-8 py-5 bg-[#110e06] border-b border-[#38342b]">
           <h2 className="font-sora font-bold text-xl text-[#eae2d3]">

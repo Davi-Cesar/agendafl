@@ -194,8 +194,10 @@ export function DetalhesComandaView({ dados }: DetalhesComandaViewProps) {
               </div>
               <div className="flex justify-between items-center text-[#d0c6af]">
                 <span>Desconto:</span>
-                <span className="font-mono text-[#eae2d3]">
-                  {formatCurrency(dadosComanda?.desconto || 0)}
+                <span className={`font-mono ${Number(dadosComanda?.desconto || 0) > 0 ? 'text-[#e9c340] font-semibold' : 'text-[#eae2d3]'}`}>
+                  {Number(dadosComanda?.desconto || 0) > 0
+                    ? `- ${formatCurrency(Number(dadosComanda.desconto))}`
+                    : formatCurrency(0)}
                 </span>
               </div>
             </div>

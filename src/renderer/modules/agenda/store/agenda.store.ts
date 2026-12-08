@@ -13,6 +13,7 @@ import {
   salvarOrdem,
   limparOrdemSalva,
   aplicarOrdemSalva,
+  sincronizarOrdemProfissionaisRemota,
 } from '../utils/ordemProfissionais';
 
 export const useAgendaStore = create<AgendaStore>((set, get) => ({
@@ -41,8 +42,11 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     set({ filtroProfissional: filtro });
   },
 
-  carregarAgenda: async () => {
-    set({ carregando: true, erro: null });
+  carregarAgenda: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true, erro: null });
+    }
     try {
       const dataSel = get().dataSelecionada;
       const [agendamentos, profissionais, horEex] = await Promise.all([
@@ -51,20 +55,31 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
         agendaService.buscarHorariosEExcecoesDosProfissionais(),
       ]);
 
+      // Ignora resposta obsoleta se o usuário já trocou de dia durante o carregamento
+      if (get().dataSelecionada !== dataSel) return;
+
       const ordemSalva = obterOrdemSalva();
       const profsOrdenados = aplicarOrdemSalva(profissionais, ordemSalva);
 
-      set({
-        agendamentos,
-        profissionais: profsOrdenados,
-        ordemPersonalizadaAtiva: ordemSalva.length > 0,
-        horariosMap: horEex.horariosMap,
-        excecoesMap: horEex.excecoesMap,
-        carregando: false,
+      set((state) => {
+        const selecionadoAtual = state.agendamentoSelecionado;
+        const selecionadoSincronizado = selecionadoAtual
+          ? agendamentos.find((a) => a.id === selecionadoAtual.id) ?? null
+          : null;
+
+        return {
+          agendamentos,
+          profissionais: profsOrdenados,
+          ordemPersonalizadaAtiva: ordemSalva.length > 0,
+          horariosMap: horEex.horariosMap,
+          excecoesMap: horEex.excecoesMap,
+          agendamentoSelecionado: selecionadoSincronizado,
+          ...(silencioso ? {} : { carregando: false }),
+        };
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao carregar dados do Supabase';
-      set({ erro: message, carregando: false });
+      set(silencioso ? { erro: message } : { erro: message, carregando: false });
     }
   },
 
@@ -107,6 +122,25 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     });
   },
 
+  sincronizarOrdemRemota: async () => {
+    const ordemRemota = await sincronizarOrdemProfissionaisRemota();
+    if (!ordemRemota) return;
+
+    set((state) => {
+      if (ordemRemota.length === 0) {
+        const lista = [...state.profissionais].sort((a, b) => a.nome.localeCompare(b.nome));
+        return {
+          profissionais: lista,
+          ordemPersonalizadaAtiva: false,
+        };
+      }
+      return {
+        profissionais: aplicarOrdemSalva(state.profissionais, ordemRemota),
+        ordemPersonalizadaAtiva: true,
+      };
+    });
+  },
+
   criarAgendamento: async (input: CriarAgendamentoInput) => {
     set({ carregando: true, erro: null });
     try {
@@ -116,6 +150,7 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao criar agendamento no Supabase';
       set({ erro: message, carregando: false });
+      void get().carregarAgenda({ silencioso: true });
       throw err;
     }
   },
@@ -160,6 +195,7 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao atualizar agendamento';
       set({ erro: message, carregando: false });
+      void get().carregarAgenda({ silencioso: true });
       throw err;
     }
   },

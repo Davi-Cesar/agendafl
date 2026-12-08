@@ -1,5 +1,6 @@
 import React from 'react';
 import { useModalExcluirServicoController } from './controller';
+import { ModalProgressBar } from '@shared/ui/ModalProgressBar';
 
 export function ModalExcluirServico() {
   const controller = useModalExcluirServicoController();
@@ -8,7 +9,10 @@ export function ModalExcluirServico() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 font-inter text-[#eae2d3]">
-      <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-md p-6 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex items-start gap-4">
+      <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <ModalProgressBar ativo={controller.salvando} mensagem="Excluindo serviço..." />
+
+        <div className="p-6 flex items-start gap-4">
         {/* Warning Icon in Red Circle */}
         <div className="w-12 h-12 rounded-full bg-[#93000a]/30 border border-[#ffb4ab]/40 flex items-center justify-center text-[#ffb4ab] shrink-0">
           <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -45,6 +49,7 @@ export function ModalExcluirServico() {
               {controller.salvando ? 'Excluindo...' : 'Excluir'}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>

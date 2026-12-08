@@ -45,10 +45,10 @@ export interface CaixaStoreState {
 }
 
 export interface CaixaStoreActions {
-  carregarCaixa: () => Promise<void>;
+  carregarCaixa: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   abrirCaixa: (saldoInicial: number) => Promise<void>;
   fecharCaixa: (observacoes?: string) => Promise<void>;
-  carregarHistorico: () => Promise<void>;
+  carregarHistorico: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   selecionarCaixaHistorico: (caixaId: string | null) => Promise<void>;
   setAbaAtiva: (aba: AbaCaixa) => void;
   abrirModalAbrir: () => void;

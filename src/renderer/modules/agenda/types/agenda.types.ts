@@ -40,9 +40,10 @@ export interface AgendaStoreState {
 export interface AgendaStoreActions {
   setDataSelecionada: (data: string) => void;
   setFiltroProfissional: (filtro: string) => void;
-  carregarAgenda: () => Promise<void>;
+  carregarAgenda: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   reordenarProfissionais: (origemId: string, destinoId: string, side?: 'left' | 'right') => void;
   resetarOrdemProfissionais: () => void;
+  sincronizarOrdemRemota: () => Promise<void>;
   criarAgendamento: (input: CriarAgendamentoInput) => Promise<void>;
   atualizarAgendamento: (input: AtualizarAgendamentoInput) => Promise<void>;
   atualizarStatusAgendamento: (id: string, novoStatus: Agendamento['status']) => Promise<void>;

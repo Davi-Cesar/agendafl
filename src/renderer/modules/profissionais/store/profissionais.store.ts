@@ -52,7 +52,7 @@ interface ProfissionaisStore {
   setModalExcluirAberto: (aberto: boolean, profissional?: Profissional | null) => void;
   confirmarExclusaoProfissional: () => Promise<void>;
 
-  carregarProfissionais: () => Promise<void>;
+  carregarProfissionais: (opcoes?: { silencioso?: boolean }) => Promise<void>;
   carregarDetalhesProfissional: (id: string) => Promise<void>;
   salvarProfissional: (dados: Partial<Profissional>, servicoIds?: string[]) => Promise<Profissional>;
   toggleStatusProfissional: (id: string) => Promise<void>;
@@ -137,8 +137,11 @@ export const useProfissionaisStore = create<ProfissionaisStore>((set, get) => ({
     }
   },
 
-  carregarProfissionais: async () => {
-    set({ carregando: true });
+  carregarProfissionais: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true });
+    }
     try {
       const [lista, todosServ, cats] = await Promise.all([
         service.buscarProfissionais(),
@@ -146,7 +149,12 @@ export const useProfissionaisStore = create<ProfissionaisStore>((set, get) => ({
         service.buscarCategoriasServicos(),
       ]);
       
-      set({ profissionais: lista, todosServicos: todosServ, categorias: cats, carregando: false });
+      set({
+        profissionais: lista,
+        todosServicos: todosServ,
+        categorias: cats,
+        ...(silencioso ? {} : { carregando: false }),
+      });
 
       const atualId = get().profissionalSelecionadoId;
       const existeAtual = lista.some((p) => p.id === atualId);
@@ -159,7 +167,9 @@ export const useProfissionaisStore = create<ProfissionaisStore>((set, get) => ({
       }
     } catch (err) {
       console.error('Erro ao carregar profissionais:', err);
-      set({ carregando: false });
+      if (!silencioso) {
+        set({ carregando: false });
+      }
     }
   },
 

@@ -15,26 +15,22 @@ export const useComandasStore = create<ComandasStore>((set, get) => ({
   setBusca: (busca) => set({ busca }),
   setComandaAtivaView: (view) => set({ comandaAtivaView: view }),
 
-  carregarComandas: async () => {
-    set({ carregando: true });
+  carregarComandas: async (opcoes) => {
+    const silencioso = Boolean(opcoes?.silencioso);
+    if (!silencioso) {
+      set({ carregando: true });
+    }
     try {
       const list = await comandasService.buscarComandas();
-      set((state) => {
-        const listMap = new Map<string, ComandaListItem>();
-        list.forEach((item) => listMap.set(item.comandaId, item));
-
-        // Preserve locally finalized or created items if Supabase doesn't return them yet
-        state.comandas.forEach((item) => {
-          if (!listMap.has(item.comandaId) || item.comandaStatus === 'finalizada') {
-            listMap.set(item.comandaId, item);
-          }
-        });
-
-        return { comandas: Array.from(listMap.values()), carregando: false };
+      set({
+        comandas: list,
+        ...(silencioso ? {} : { carregando: false }),
       });
     } catch (err) {
       console.error('Erro ao carregar comandas:', err);
-      set({ carregando: false });
+      if (!silencioso) {
+        set({ carregando: false });
+      }
     }
   },
 
@@ -65,6 +61,7 @@ export const useComandasStore = create<ComandasStore>((set, get) => ({
         observacoes: dadosFinal.observacoes,
         subtotal: Number(dadosFinal.subtotal || 0),
         desconto: Number(dadosFinal.desconto || 0),
+        descontoGeral: Number(dadosFinal.descontoGeral || 0),
         valorTotal: Number(dadosFinal.valorTotal ?? dadosFinal.valor ?? 0),
         itens: dadosFinal.itens,
         pagamentos: dadosFinal.pagamentos,

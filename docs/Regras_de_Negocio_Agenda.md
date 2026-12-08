@@ -33,7 +33,7 @@ Documento de levantamento funcional a partir da tela "Agenda - Visão Geral" do 
 
 | Regra | 1 - O que faz? | 2 - Objetivo esperado pelo cliente |
 | --- | --- | --- |
-| RN-09 | Exibe uma coluna fixa à esquerda com os horários do dia em intervalos regulares (ex.: 08:30, 09:00, 09:30, 10:00, 10:30), acompanhada de um ícone de relógio no topo. | Dar referência temporal constante enquanto o usuário rola a tela, facilitando o encaixe de novos horários. |
+| RN-09 | Exibe uma coluna fixa à esquerda com os horários do dia em intervalos regulares de 30 minutos a partir das **07:00** até 19:00 (07:00, 07:30, 08:00, 08:30, ...), acompanhada de um ícone de relógio no topo. | Dar referência temporal constante desde o início da manhã enquanto o usuário rola a tela, facilitando o encaixe de atendimentos matinais. |
 | RN-10 | Traça uma linha horizontal destacada (com marcador circular) atravessando todas as colunas, indicando o horário atual em tempo real. | Permitir identificação imediata de "onde estamos agora" na agenda, ajudando a equipe a saber quais atendimentos já deveriam ter começado ou estão prestes a começar. |
 
 ## 5. Cards de Agendamento
@@ -87,8 +87,8 @@ Documento de levantamento funcional a partir da tela de detalhe de uma comanda a
 | Regra | 1 - O que faz? | 2 - Objetivo esperado pelo cliente |
 | --- | --- | --- |
 | RN-24 | Calcula e exibe automaticamente, no painel "Resumo de Valores", o Subtotal, os Descontos e o Total, a partir da soma dos serviços adicionados. | Evitar cálculos manuais e erros de cobrança, dando ao cliente e ao operador certeza sobre o valor final antes do pagamento. |
-| RN-25 | Disponibiliza um botão "Cupom Aplicado" que permite inserir/gerenciar um cupom de desconto vinculado à comanda. | Possibilitar a aplicação de promoções e benefícios de fidelidade diretamente no fechamento, refletindo o desconto no total em tempo real. |
-| RN-26 | Apresenta três opções de forma de pagamento ("PIX", "Cartão", "Dinheiro") como botões selecionáveis, com o PIX vindo pré- selecionado/destacado. | Agilizar o fechamento do caixa, permitindo à equipe registrar corretamente o meio de recebimento para fins de conciliação financeira. |
+| RN-25 | Disponibiliza desconto por item (manual ou cupom de aniversário de 10% no mês do cliente) e um controle direto de **Desconto na Comanda** (`R$` ou `%`) no painel "Resumo de Valores" antes de finalizar. | Possibilitar descontos pontuais por serviço ou sobre o valor total da comanda diretamente no fechamento, refletindo o desconto no total, na divisão de pagamento e nas comissões em tempo real. |
+| RN-26 | Apresenta as opções de forma de pagamento (`PIX Bricia`, `PIX Flavia`, `Crédito`, `Débito`, `Dinheiro`, com suporte a divisão em 2 formas) e exige o registro efetivo em `comanda_pagamentos` sempre que o total for maior que zero. | Garantir conciliação financeira fiel no Caixa, exibindo exatamente o método escolhido sem mascarar registros ausentes como "Dinheiro". |
 | RN-27 | Disponibiliza o botão principal "FINALIZAR COMANDA" em destaque (cor de ação primária) ao final do painel de valores. | Encerrar formalmente o atendimento, registrando a venda, baixando os serviços em aberto e liberando o profissional/mesa para o próximo cliente. |
 | RN-28 | Exibe as opções "Cancelar" e "Excluir" em texto de cor de alerta (vermelho), separadas e em menor destaque que a ação de finalizar. | Permitir desfazer ou remover uma comanda aberta por engano ou não concretizada, evitando cliques acidentais graças ao contraste visual reduzido em relação à ação principal. |
 
@@ -180,4 +180,5 @@ Documento de levantamento funcional a partir da tela "Cadastro de Clientes", ace
 | RN-52 | Disponibiliza ícones de filtro e de exportação/download acima da tabela de clientes. | Permitir refinar a lista por critérios específicos (ex.: status, período) e extrair os dados para uso externo (planilhas, relatórios). |
 | RN-53 | Exibe paginação na parte inferior da tabela ("Exibindo 1-10 de 248 clientes", com números de página e setas de navegação). | Manter a performance e a legibilidade da tela mesmo com uma base grande de clientes, permitindo navegar por blocos de registros. |
 | RN-54 | Permite a ação "Remover Cliente" via Soft Delete (`removido_em`), cancelando reservas futuras e ocultando o cliente de buscas e listagens ativas, enquanto preserva o cadastro e histórico de comandas/atendimentos passados para conciliação e auditoria financeira. | Garantir a limpeza da agenda e a retenção legal/contábil do histórico financeiro do estabelecimento. |
+| RN-55 | No cadastro e edição de clientes, o campo de aniversário solicita apenas **Dia e Mês (`DD/MM`)**, sem exigir o ano de nascimento (com suporte inclusive a `29/02` via ano bissexto sentinela `2000` na coluna `DATE`). | Agilizar o atendimento na recepção sem constranger o cliente a informar a idade, mantendo total compatibilidade com a aba de aniversariantes e o cupom de aniversário. |
 

@@ -1,5 +1,5 @@
 import type { Cliente } from '@modules/clientes/schemas/cliente.schema';
-import type { ComandaItem } from '../schemas/comanda.schema';
+import type { ComandaItem, DescontoComanda } from '../schemas/comanda.schema';
 
 export interface ElegibilidadeCupomAniversario {
   elegivel: boolean;
@@ -92,23 +92,54 @@ export function calcularDescontoItem(item: ComandaItem): number {
 }
 
 /**
- * Calcula o resumo consolidado de valores da comanda (Subtotal, Descontos, Total).
+ * Calcula o valor em R$ do desconto geral aplicado na comanda sobre a base pós-descontos de itens,
+ * respeitando o limite máximo de 100% / valor restante.
  */
-export function calcularTotaisComanda(itens: ComandaItem[]) {
+export function calcularDescontoGeralComanda(
+  basePosItens: number,
+  descontoGeral?: DescontoComanda | null
+): number {
+  if (!descontoGeral || descontoGeral.valor <= 0 || basePosItens <= 0) {
+    return 0;
+  }
+
+  if (descontoGeral.tipo === 'percentual') {
+    const pct = Math.min(100, Math.max(0, descontoGeral.valor));
+    return Number((basePosItens * (pct / 100)).toFixed(2));
+  }
+
+  if (descontoGeral.tipo === 'valor_fixo') {
+    const val = Math.min(basePosItens, Math.max(0, descontoGeral.valor));
+    return Number(val.toFixed(2));
+  }
+
+  return 0;
+}
+
+/**
+ * Calcula o resumo consolidado de valores da comanda (Subtotal, Descontos de Itens, Desconto Geral, Descontos Totais, Total).
+ */
+export function calcularTotaisComanda(
+  itens: ComandaItem[],
+  descontoGeral?: DescontoComanda | null
+) {
   let subtotal = 0;
-  let descontos = 0;
+  let descontosItens = 0;
 
   for (const item of itens) {
     const linhaBruto = item.quantidade * item.valorUnitario;
     const descItem = calcularDescontoItem(item);
 
     subtotal += linhaBruto;
-    descontos += descItem;
+    descontosItens += descItem;
   }
 
   subtotal = Number(subtotal.toFixed(2));
-  descontos = Number(descontos.toFixed(2));
+  descontosItens = Number(descontosItens.toFixed(2));
+  const basePosItens = Number(Math.max(0, subtotal - descontosItens).toFixed(2));
+  const descontoGeralValor = calcularDescontoGeralComanda(basePosItens, descontoGeral);
+  const descontos = Number((descontosItens + descontoGeralValor).toFixed(2));
   const total = Number(Math.max(0, subtotal - descontos).toFixed(2));
 
-  return { subtotal, descontos, total };
+  return { subtotal, descontosItens, descontoGeralValor, basePosItens, descontos, total };
 }

@@ -1,4 +1,5 @@
 import { supabase } from '@shared/supabase/client';
+import { formatCurrency } from '@shared/lib/utils';
 import type {
   Caixa,
   TransacaoCaixa,
@@ -7,6 +8,46 @@ import type {
   RelatorioDetalhadoItem,
 } from '../schemas/caixa.schema';
 import type { TotaisMeiosPagamento, DetalhesCaixaFechado } from '../types/caixa.types';
+
+interface MetodoPagamentoClassificado {
+  categoria: 'dinheiro' | 'cartao_credito' | 'cartao_debito' | 'pix' | 'outro';
+  label: string;
+  nomeContaPix?: string;
+  isPixFlavia?: boolean;
+}
+
+function classificarMetodoPagamento(formaRaw: unknown, detalheRaw?: unknown): MetodoPagamentoClassificado {
+  const forma = String(formaRaw || '').trim().toLowerCase();
+  const detalheLimpo = String(detalheRaw || '').trim();
+  const detalheLower = detalheLimpo.toLowerCase();
+
+  if (forma === 'dinheiro') {
+    return { categoria: 'dinheiro', label: 'DINHEIRO' };
+  }
+  if (forma === 'cartao_credito' || forma === 'credito') {
+    return { categoria: 'cartao_credito', label: 'CARTÃO CRÉDITO' };
+  }
+  if (forma === 'cartao_debito' || forma === 'debito') {
+    return { categoria: 'cartao_debito', label: 'CARTÃO DÉBITO' };
+  }
+  if (forma === 'pix_flavia') {
+    return { categoria: 'pix', label: 'PIX FLAVIA', nomeContaPix: 'PIX Flavia', isPixFlavia: true };
+  }
+  if (forma === 'pix_bricia') {
+    return { categoria: 'pix', label: 'PIX BRICIA', nomeContaPix: 'PIX Bricia', isPixFlavia: false };
+  }
+  if (forma === 'pix') {
+    const isFlavia = detalheLower.includes('flavia');
+    return {
+      categoria: 'pix',
+      label: isFlavia ? 'PIX FLAVIA' : 'PIX BRICIA',
+      nomeContaPix: detalheLimpo || 'PIX Geral',
+      isPixFlavia: isFlavia,
+    };
+  }
+
+  return { categoria: 'outro', label: forma ? forma.toUpperCase() : 'OUTRO' };
+}
 
 export async function buscarCaixaAtivo(): Promise<Caixa | null> {
   const { data, error } = await supabase
@@ -196,64 +237,80 @@ export async function buscarDadosDoCaixa(
       ? '12:00'
       : dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-    // Processa pagamentos
+    // Processa pagamentos (acumula nos cards por método individual e consolida a linha da comanda)
     const pagamentos = Array.isArray(c.comanda_pagamentos) ? c.comanda_pagamentos : [];
+    const detalhesMetodos: Array<{ label: string; valor: number }> = [];
+    let somaPagamentosComanda = 0;
+
     pagamentos.forEach((pg: any) => {
       const val = Number(pg.valor || 0);
-      const forma = pg.forma_pagamento;
-      const detalheRaw = pg.detalhe_conta || '';
-      const detalhe = detalheRaw.toLowerCase();
+      const metodoInfo = classificarMetodoPagamento(pg.forma_pagamento, pg.detalhe_conta);
 
-      let metodoStr = 'OUTRO';
-
-      if (forma === 'dinheiro') {
+      if (metodoInfo.categoria === 'dinheiro') {
         dinheiroTotal += val;
-        metodoStr = 'DINHEIRO';
-      } else if (forma === 'cartao_credito') {
+      } else if (metodoInfo.categoria === 'cartao_credito') {
         cartaoCreditoTotal += val;
-        metodoStr = 'CARTÃO CRÉDITO';
-      } else if (forma === 'cartao_debito') {
+      } else if (metodoInfo.categoria === 'cartao_debito') {
         cartaoDebitoTotal += val;
-        metodoStr = 'CARTÃO DÉBITO';
-      } else if (forma === 'pix') {
-        const nomeContaPix = detalheRaw.trim() || 'PIX Geral';
+      } else if (metodoInfo.categoria === 'pix') {
+        const nomeContaPix = metodoInfo.nomeContaPix || 'PIX Geral';
         const existPix = mapPixAccounts.get(nomeContaPix) || { total: 0, quantidade: 0 };
         existPix.total += val;
         existPix.quantidade += 1;
         mapPixAccounts.set(nomeContaPix, existPix);
 
-        if (detalhe.includes('flavia')) {
+        if (metodoInfo.isPixFlavia) {
           pixFlaviaTotal += val;
           pixFlaviaQtd += 1;
-          metodoStr = 'PIX FLAVIA';
         } else {
           pixBriciaTotal += val;
           pixBriciaQtd += 1;
-          metodoStr = 'PIX BRICIA';
         }
       }
 
+      somaPagamentosComanda += val;
+      detalhesMetodos.push({ label: metodoInfo.label, valor: val });
+    });
+
+    if (detalhesMetodos.length === 1) {
       transacoes.push({
-        id: pg.id || `${c.id}-${Math.random()}`,
+        id: pagamentos[0]?.id || `comanda-${c.id}`,
         horario: horarioFormatado,
         clienteNome,
         servicoNome,
-        metodo: metodoStr,
-        valor: val,
+        metodo: detalhesMetodos[0].label,
+        valor: detalhesMetodos[0].valor,
         profissionalNome: profNomePadrao,
       });
-    });
+    } else if (detalhesMetodos.length > 1) {
+      const metodoConsolidado = detalhesMetodos
+        .map((m) => `${m.label} (${formatCurrency(m.valor)})`)
+        .join(' + ');
 
-    // Fallback caso comanda_pagamentos esteja vazio mas a comanda possua valor_total
-    if (pagamentos.length === 0 && Number(c.valor_total || 0) > 0) {
-      const val = Number(c.valor_total);
-      dinheiroTotal += val;
       transacoes.push({
         id: `comanda-${c.id}`,
         horario: horarioFormatado,
         clienteNome,
         servicoNome,
-        metodo: 'DINHEIRO',
+        metodo: metodoConsolidado,
+        valor: Number(somaPagamentosComanda.toFixed(2)),
+        profissionalNome: profNomePadrao,
+      });
+    }
+
+    // Caso comanda_pagamentos retorne vazio (ex.: RLS bloqueando SELECT ou registro legado sem pagamento),
+    // NÃO atribuir falsamente a 'DINHEIRO' nem somar em dinheiroTotal.
+    if (pagamentos.length === 0 && Number(c.valor_total || 0) > 0) {
+      const val = Number(c.valor_total);
+      console.warn(
+        `[Caixa] Comanda ${c.id} (#${c.numero_sequencial ?? '?'}) sem registros visíveis em comanda_pagamentos. Verifique as políticas RLS de comanda_pagamentos.`
+      );
+      transacoes.push({
+        id: `comanda-${c.id}`,
+        horario: horarioFormatado,
+        clienteNome,
+        servicoNome,
+        metodo: 'NÃO INFORMADO',
         valor: val,
         profissionalNome: profNomePadrao,
       });
@@ -463,37 +520,52 @@ export async function buscarDetalhesCaixaFechado(
       : dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     const pagamentos = Array.isArray(c.comanda_pagamentos) ? c.comanda_pagamentos : [];
+    const detalhesMetodos: Array<{ label: string; valor: number }> = [];
+    let somaPagamentosComanda = 0;
+
     pagamentos.forEach((pg: any) => {
       const val = Number(pg.valor || 0);
-      const forma = pg.forma_pagamento;
-      const detalheRaw = (pg.detalhe_conta || '').toLowerCase();
+      const metodoInfo = classificarMetodoPagamento(pg.forma_pagamento, pg.detalhe_conta);
+      somaPagamentosComanda += val;
+      detalhesMetodos.push({ label: metodoInfo.label, valor: val });
+    });
 
-      let metodoStr = 'OUTRO';
-      if (forma === 'dinheiro') metodoStr = 'DINHEIRO';
-      else if (forma === 'cartao_credito') metodoStr = 'CARTÃO CRÉDITO';
-      else if (forma === 'cartao_debito') metodoStr = 'CARTÃO DÉBITO';
-      else if (forma === 'pix') {
-        metodoStr = detalheRaw.includes('flavia') ? 'PIX FLAVIA' : 'PIX BRICIA';
-      }
-
+    if (detalhesMetodos.length === 1) {
       transacoes.push({
-        id: pg.id || `${c.id}-${Math.random()}`,
+        id: pagamentos[0]?.id || `comanda-${c.id}`,
         horario: horarioFormatado,
         clienteNome,
         servicoNome,
-        metodo: metodoStr,
-        valor: val,
+        metodo: detalhesMetodos[0].label,
+        valor: detalhesMetodos[0].valor,
         profissionalNome: profNomePadrao,
       });
-    });
+    } else if (detalhesMetodos.length > 1) {
+      const metodoConsolidado = detalhesMetodos
+        .map((m) => `${m.label} (${formatCurrency(m.valor)})`)
+        .join(' + ');
 
-    if (pagamentos.length === 0 && Number(c.valor_total || 0) > 0) {
       transacoes.push({
         id: `comanda-${c.id}`,
         horario: horarioFormatado,
         clienteNome,
         servicoNome,
-        metodo: 'DINHEIRO',
+        metodo: metodoConsolidado,
+        valor: Number(somaPagamentosComanda.toFixed(2)),
+        profissionalNome: profNomePadrao,
+      });
+    }
+
+    if (pagamentos.length === 0 && Number(c.valor_total || 0) > 0) {
+      console.warn(
+        `[Caixa Histórico] Comanda ${c.id} (#${c.numero_sequencial ?? '?'}) sem registros visíveis em comanda_pagamentos.`
+      );
+      transacoes.push({
+        id: `comanda-${c.id}`,
+        horario: horarioFormatado,
+        clienteNome,
+        servicoNome,
+        metodo: 'NÃO INFORMADO',
         valor: Number(c.valor_total),
         profissionalNome: profNomePadrao,
       });

@@ -65,6 +65,78 @@ export function formatarDataBR(dataIso?: string | null): string {
 }
 
 /**
+ * Formata data de nascimento para exibição (`DD/MM`), omitindo o ano,
+ * e retorna `"-"` quando não houver data cadastrada.
+ */
+export function formatarDataNascimentoBR(dataIso?: string | null): string {
+  const formatada = formatarDataBR(dataIso);
+  if (formatada === 'Não informada') return '-';
+
+  const match = formatada.match(/^(\d{2}\/\d{2})\/\d{4}$/);
+  return match ? match[1] : formatada;
+}
+
+/**
+ * Aplica máscara DD/MM para entrada de aniversário (apenas dia e mês, até 4 dígitos).
+ */
+export function formatarDiaMesInput(val?: string | null): string {
+  const digits = apenasDigitos(val).slice(0, 4);
+  if (!digits) return '';
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}`;
+}
+
+/**
+ * Extrai "DD/MM" a partir de uma data ISO (YYYY-MM-DD), DD/MM/AAAA ou DD/MM.
+ * Retorna string vazia se ausente ou inválida.
+ */
+export function extrairDiaMesDeISO(dataIso?: string | null): string {
+  if (!dataIso) return '';
+  const limpo = dataIso.trim();
+  if (!limpo) return '';
+
+  if (/^\d{2}\/\d{2}$/.test(limpo)) return limpo;
+
+  const formatada = formatarDataBR(limpo);
+  const match = formatada.match(/^(\d{2}\/\d{2})\/\d{4}$/);
+  return match ? match[1] : '';
+}
+
+/**
+ * Converte aniversário "DD/MM" para ISO "YYYY-MM-DD" utilizando o ano bissexto sentinela 2000
+ * (ou preserva um ano válido informado), validando mês (01-12) e dia real do calendário (inclui 29/02).
+ * Retorna null se a entrada estiver incompleta ou inválida.
+ */
+export function converterDiaMesParaISO(diaMes?: string | null, anoPreservado?: number): string | null {
+  if (!diaMes) return null;
+  const limpo = diaMes.trim();
+  const match = limpo.match(/^(\d{2})\/(\d{2})$/);
+  if (!match) return null;
+
+  const dia = Number(match[1]);
+  const mes = Number(match[2]);
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
+
+  // Valida o dia no ano bissexto sentinela 2000 (permite 29/02)
+  const dataTeste = new Date(2000, mes - 1, dia);
+  if (dataTeste.getMonth() !== mes - 1 || dataTeste.getDate() !== dia) {
+    return null;
+  }
+
+  let anoFinal = 2000;
+  if (anoPreservado && Number.isInteger(anoPreservado) && anoPreservado >= 1900 && anoPreservado <= 2100) {
+    const dataPreservada = new Date(anoPreservado, mes - 1, dia);
+    if (dataPreservada.getMonth() === mes - 1 && dataPreservada.getDate() === dia) {
+      anoFinal = anoPreservado;
+    }
+  }
+
+  const mm = String(mes).padStart(2, '0');
+  const dd = String(dia).padStart(2, '0');
+  return `${String(anoFinal).padStart(4, '0')}-${mm}-${dd}`;
+}
+
+/**
  * Converte data no formato brasileiro DD/MM/AAAA para formato ISO (YYYY-MM-DD).
  */
 export function formatarDataISO(dataBR?: string | null): string | null {

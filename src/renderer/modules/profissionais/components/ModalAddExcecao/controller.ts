@@ -35,6 +35,7 @@ export function useModalAddExcecaoController() {
   const [tipo, setTipo] = useState<TipoExcecaoHorario>('atendimento_extra');
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   const tipoTravado = Boolean(config.tipoTravado);
   const profissionalNome = config.profissionalNome || '';
@@ -90,6 +91,7 @@ export function useModalAddExcecaoController() {
     }
 
     try {
+      setSalvando(true);
       await adicionarExcecaoDireta(
         parseResult.data.profissionalId,
         parseResult.data.data,
@@ -106,6 +108,8 @@ export function useModalAddExcecaoController() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar exceção';
       setErro(msg);
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -125,6 +129,7 @@ export function useModalAddExcecaoController() {
     motivo,
     setMotivo,
     erro,
+    salvando,
     handleFechar,
     handleSalvar,
   };

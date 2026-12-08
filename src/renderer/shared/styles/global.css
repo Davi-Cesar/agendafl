@@ -65,11 +65,25 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* ==========================================================================
-   MODO CLARO (html.theme-light) — Sobrescrita Global da Paleta do Sistema
+   TRANSIÇÃO SUAVE ENTRE MODO ESCURO E MODO CLARO
+   ========================================================================== */
+
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.32s ease,
+              border-color 0.35s ease,
+              box-shadow 0.35s ease !important;
+}
+
+/* ==========================================================================
+   MODO CLARO (html.theme-light) — Paleta Clara Suave e Harmônica
    ========================================================================== */
 
 html.theme-light body {
-  background-color: #f4f1ea !important;
+  background-color: #f5f2eb !important;
   color: #1f1b13 !important;
 }
 
@@ -83,22 +97,24 @@ html.theme-light ::-webkit-scrollbar-thumb:hover {
   background: #aca08a;
 }
 
-/* Fundos Principais e Containers Escuros -> Tons Claros / Creme / Branco */
+/* Fundos Principais e Containers Escuros -> Tons Claros Suaves / Marfim */
 html.theme-light .bg-surface-lowest,
 html.theme-light .bg-\[\#0d0b06\],
 html.theme-light .bg-\[\#110e06\],
 html.theme-light .bg-\[\#110e06\]\/40,
 html.theme-light .bg-\[\#110e06\]\/50,
 html.theme-light .bg-\[\#110e06\]\/60,
-html.theme-light .bg-\[\#110e06\]\/80 {
-  background-color: #f8f6f0 !important;
+html.theme-light .bg-\[\#110e06\]\/80,
+html.theme-light .bg-\[\#110e06\]\/85,
+html.theme-light .bg-\[\#110e06\]\/90 {
+  background-color: #f7f4ec !important;
 }
 
 html.theme-light .bg-surface,
 html.theme-light .bg-\[\#16130b\],
 html.theme-light .bg-\[\#16130b\]\/40,
 html.theme-light .bg-\[\#16130b\]\/60 {
-  background-color: #f2efe7 !important;
+  background-color: #f3efe6 !important;
 }
 
 html.theme-light .bg-surface-low,
@@ -107,7 +123,7 @@ html.theme-light .bg-\[\#1f1b13\]\/40,
 html.theme-light .bg-\[\#1f1b13\]\/60,
 html.theme-light .bg-\[\#18150e\],
 html.theme-light .bg-\[\#231f16\] {
-  background-color: #ffffff !important;
+  background-color: #fcfaf5 !important;
 }
 
 html.theme-light .bg-surface-high,
@@ -118,18 +134,18 @@ html.theme-light .bg-\[\#2d2a20\]\/50,
 html.theme-light .bg-\[\#2d2a20\]\/60,
 html.theme-light .bg-\[\#3d392f\],
 html.theme-light .bg-\[\#1a160d\] {
-  background-color: #eae4d7 !important;
+  background-color: #ebe5d7 !important;
 }
 
 /* Slots indisponíveis / extras na grade em Modo Claro */
 html.theme-light .bg-\[\#0f0d07\]\/90 {
-  background-color: #e6e0d2 !important;
+  background-color: #eae4d6 !important;
 }
 html.theme-light .bg-\[\#1e1517\]\/90 {
-  background-color: #fce8e8 !important;
+  background-color: #fceaea !important;
 }
 html.theme-light .bg-\[\#221c10\]\/60 {
-  background-color: #fef9e7 !important;
+  background-color: #fef9e8 !important;
 }
 
 /* Cards de Agendamento na Grade em Modo Claro */
@@ -151,28 +167,30 @@ html.theme-light .bg-\[\#450a0a\]\/85 {
 html.theme-light .hover\:bg-\[\#1f1b13\]:hover,
 html.theme-light .hover\:bg-\[\#1a160d\]:hover,
 html.theme-light .hover\:bg-surface-low:hover {
-  background-color: #ebe5d8 !important;
+  background-color: #ece6d9 !important;
 }
 html.theme-light .hover\:bg-\[\#2d2a20\]:hover,
 html.theme-light .hover\:bg-\[\#2d2a20\]\/30:hover,
 html.theme-light .hover\:bg-\[\#2d2a20\]\/40:hover,
 html.theme-light .hover\:bg-\[\#2d2a20\]\/50:hover,
 html.theme-light .hover\:bg-\[\#3d392f\]:hover {
-  background-color: #e2dac9 !important;
+  background-color: #e3dbca !important;
 }
 
 /* Bordas e Divisores em Modo Claro */
 html.theme-light .border-border,
 html.theme-light .border-\[\#38342b\],
 html.theme-light .border-\[\#38342b\]\/40,
+html.theme-light .border-\[\#38342b\]\/50,
 html.theme-light .border-\[\#38342b\]\/60,
 html.theme-light .border-\[\#38342b\]\/70,
+html.theme-light .border-\[\#38342b\]\/80,
 html.theme-light .border-\[\#1e1e1e\],
 html.theme-light .border-\[\#1e1e1e\]\/40,
 html.theme-light .border-\[\#1e1e1e\]\/80,
 html.theme-light .border-\[\#262013\],
 html.theme-light .border-\[\#2d2920\] {
-  border-color: #dcd4c4 !important;
+  border-color: #ddd5c5 !important;
 }
 
 html.theme-light .divide-\[\#38342b\] > :not([hidden]) ~ :not([hidden]),
@@ -185,7 +203,9 @@ html.theme-light .divide-\[\#38342b\]\/80 > :not([hidden]) ~ :not([hidden]) {
 /* Tipografia / Cores de Texto em Modo Claro */
 html.theme-light .text-on-surface,
 html.theme-light .text-\[\#eae2d3\],
+html.theme-light .text-\[\#eae2d3\]\/95,
 html.theme-light .text-\[\#eae2d3\]\/90,
+html.theme-light .text-\[\#eae2d3\]\/85,
 html.theme-light .text-\[\#eae2d3\]\/80 {
   color: #1f1b13 !important;
 }
@@ -265,4 +285,24 @@ html.theme-light .bg-\[\#e9c340\] {
 
 .animate-dest-pulse {
   animation: agendaDestPulse 1.3s ease-out forwards;
+}
+
+/* ==========================================================================
+   BARRA DE PROGRESSÃO PADRONIZADA PARA MODAIS (Criação / Salvamento)
+   ========================================================================== */
+@keyframes modalProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(40%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-modal-progress {
+  animation: modalProgressSlide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
 }

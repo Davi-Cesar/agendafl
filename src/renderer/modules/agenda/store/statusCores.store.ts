@@ -1,4 +1,9 @@
 import { create } from 'zustand';
+import {
+  CHAVE_STATUS_CORES,
+  buscarConfiguracaoRemota,
+  salvarConfiguracaoRemota,
+} from '@shared/lib/configuracoes.service';
 
 export interface StatusCorConfig {
   id: string;
@@ -40,41 +45,44 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function normalizarStatusLista(parsed: unknown): StatusCorConfig[] {
+  if (!Array.isArray(parsed) || parsed.length === 0) return STATUS_PADRAO;
+
+  // Garante que os 4 status padrão sempre existam (com a cor personalizada salva)
+  const mapaSalvo = new Map<string, StatusCorConfig>();
+  parsed.forEach((item: any) => {
+    if (item && typeof item.id === 'string' && typeof item.cor === 'string') {
+      mapaSalvo.set(item.id, {
+        id: item.id,
+        label: String(item.label || item.id),
+        cor: item.cor,
+        fixo: Boolean(item.fixo),
+      });
+    }
+  });
+
+  const base: StatusCorConfig[] = STATUS_PADRAO.map((padrao) => {
+    const salvo = mapaSalvo.get(padrao.id);
+    return salvo
+      ? { ...padrao, cor: salvo.cor, label: salvo.label || padrao.label, fixo: true }
+      : padrao;
+  });
+
+  const extras: StatusCorConfig[] = [];
+  mapaSalvo.forEach((val, key) => {
+    if (!STATUS_PADRAO.some((p) => p.id === key)) {
+      extras.push({ ...val, fixo: false });
+    }
+  });
+
+  return [...base, ...extras];
+}
+
 function carregarStatusSalvos(): StatusCorConfig[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return STATUS_PADRAO;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return STATUS_PADRAO;
-
-    // Garante que os 4 status padrão sempre existam (com a cor personalizada salva)
-    const mapaSalvo = new Map<string, StatusCorConfig>();
-    parsed.forEach((item: any) => {
-      if (item && typeof item.id === 'string' && typeof item.cor === 'string') {
-        mapaSalvo.set(item.id, {
-          id: item.id,
-          label: String(item.label || item.id),
-          cor: item.cor,
-          fixo: Boolean(item.fixo),
-        });
-      }
-    });
-
-    const base: StatusCorConfig[] = STATUS_PADRAO.map((padrao) => {
-      const salvo = mapaSalvo.get(padrao.id);
-      return salvo
-        ? { ...padrao, cor: salvo.cor, label: salvo.label || padrao.label, fixo: true }
-        : padrao;
-    });
-
-    const extras: StatusCorConfig[] = [];
-    mapaSalvo.forEach((val, key) => {
-      if (!STATUS_PADRAO.some((p) => p.id === key)) {
-        extras.push({ ...val, fixo: false });
-      }
-    });
-
-    return [...base, ...extras];
+    return normalizarStatusLista(JSON.parse(raw));
   } catch {
     return STATUS_PADRAO;
   }
@@ -123,6 +131,7 @@ export const useStatusCoresStore = create<StatusCoresState>((set, get) => ({
     );
     salvarStatusNoStorage(atualizada);
     set({ statusList: atualizada });
+    void salvarConfiguracaoRemota(CHAVE_STATUS_CORES, atualizada);
   },
 
   adicionarStatus: (label: string, cor: string) => {
@@ -146,17 +155,20 @@ export const useStatusCoresStore = create<StatusCoresState>((set, get) => ({
     ];
     salvarStatusNoStorage(novaLista);
     set({ statusList: novaLista });
+    void salvarConfiguracaoRemota(CHAVE_STATUS_CORES, novaLista);
   },
 
   removerStatus: (id: string) => {
     const novaLista = get().statusList.filter((item) => item.fixo || item.id !== id);
     salvarStatusNoStorage(novaLista);
     set({ statusList: novaLista });
+    void salvarConfiguracaoRemota(CHAVE_STATUS_CORES, novaLista);
   },
 
   restaurarPadrao: () => {
     salvarStatusNoStorage(STATUS_PADRAO);
     set({ statusList: STATUS_PADRAO });
+    void salvarConfiguracaoRemota(CHAVE_STATUS_CORES, STATUS_PADRAO);
   },
 
   getStatusConfig: (id: string) => {
@@ -165,3 +177,23 @@ export const useStatusCoresStore = create<StatusCoresState>((set, get) => ({
     return STATUS_PADRAO[0];
   },
 }));
+
+/** Sincroniza status e cores personalizadas a partir da tabela `configuracoes_app` no Supabase. */
+export async function sincronizarStatusCoresRemoto(): Promise<void> {
+  const { encontrada, valor } = await buscarConfiguracaoRemota<StatusCorConfig[]>(CHAVE_STATUS_CORES);
+  if (encontrada && Array.isArray(valor)) {
+    const normalizada = normalizarStatusLista(valor);
+    salvarStatusNoStorage(normalizada);
+    useStatusCoresStore.setState({ statusList: normalizada });
+    return;
+  }
+
+  // Se ainda não há configuração salva na nuvem, mas este PC tem personalização local, envia para a nuvem
+  try {
+    if (localStorage.getItem(STORAGE_KEY)) {
+      await salvarConfiguracaoRemota(CHAVE_STATUS_CORES, useStatusCoresStore.getState().statusList);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
