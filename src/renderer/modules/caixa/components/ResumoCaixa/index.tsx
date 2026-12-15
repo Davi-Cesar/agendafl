@@ -150,7 +150,20 @@ export function ResumoCaixa() {
                     <div className="font-inter text-xs text-[#d0c6af]">{item.servicoNome}</div>
                   </td>
                   <td className="py-4 px-4 font-mono text-xs font-semibold text-[#e9c340] uppercase">
-                    {item.metodo}
+                    {item.metodo.includes(' + ') ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {item.metodo.split(' + ').map((parte, pIdx) => (
+                          <span
+                            key={pIdx}
+                            className="inline-block px-2 py-0.5 rounded bg-[#e9c340]/10 border border-[#e9c340]/30 text-[11px] leading-snug whitespace-nowrap"
+                          >
+                            {parte}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      item.metodo
+                    )}
                   </td>
                   <td className="py-4 px-4 text-right font-mono font-bold text-[#eae2d3]">
                     {formatCurrency(item.valor)}

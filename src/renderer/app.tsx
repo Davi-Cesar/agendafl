@@ -25,10 +25,10 @@ function App() {
       {/* Barra de Título Customizada para Windows (arrastar, minimizar, maximizar, fechar) */}
       <TitleBar />
 
-      <div className="flex flex-1 w-full h-[calc(100vh-32px)] overflow-hidden">
+      <div className="flex flex-1 w-full min-h-0 overflow-hidden">
         <Sidebar />
 
-        <div className="flex-1 h-full overflow-y-auto bg-[#16130b]">
+        <div className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden bg-[#16130b]">
           {currentRoute === '/agenda' && <AgendaView />}
           {currentRoute === '/comandas' && <ComandasView />}
           {currentRoute === '/caixa' && <CaixaView />}

@@ -1,8 +1,10 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
 import { useAgendaStore } from '../../store/agenda.store';
 import { useStatusCoresStore, STATUS_PADRAO } from '../../store/statusCores.store';
+import { useCaixaStore } from '@modules/caixa';
 import * as agendaService from '../../services/agenda.service';
 import { calcularHorarioFim } from '@shared/lib/utils';
+import { getDataHojeLocal } from '@shared/lib/formatters';
 import {
   AtualizarAgendamentoDTO,
   type StatusAgendamento,
@@ -23,6 +25,8 @@ export function useModalDetalhesAgendamentoController() {
   const excecoesMap = useAgendaStore((s) => s.excecoesMap);
   const dataSelecionada = useAgendaStore((s) => s.dataSelecionada);
   const selecionarAgendamento = useAgendaStore((s) => s.selecionarAgendamento);
+  const abrirModalNovo = useAgendaStore((s) => s.abrirModalNovo);
+  const abrirAlertaCaixaFechado = useAgendaStore((s) => s.abrirAlertaCaixaFechado);
   const atualizarAgendamento = useAgendaStore((s) => s.atualizarAgendamento);
   const atualizarStatusAgendamento = useAgendaStore((s) => s.atualizarStatusAgendamento);
   const cancelarAgendamento = useAgendaStore((s) => s.cancelarAgendamento);
@@ -46,7 +50,13 @@ export function useModalDetalhesAgendamentoController() {
 
   const profissional = profissionais.find((p) => p.id === agendamento?.profissionalId);
   const profissionalNome = profissional ? profissional.nome : 'Profissional';
-  const podeEditar = Boolean(agendamento && agendamento.comandaStatus !== 'finalizada');
+  const isDataPassada = Boolean(
+    agendamento && (agendamento.data || dataSelecionada) < getDataHojeLocal()
+  );
+  const podeEditar = Boolean(
+    agendamento && agendamento.comandaStatus !== 'finalizada' && !isDataPassada
+  );
+  const podeEncaixar = Boolean(agendamento && !isDataPassada);
 
   // Identifica todos os agendamentos da mesma cliente no dia para unificar na mesma comanda (estilo Beleza Soft)
   const agendamentosMesmoCliente = useMemo(() => {
@@ -88,6 +98,52 @@ export function useModalDetalhesAgendamentoController() {
     const duracao = servicoObj ? servicoObj.duracaoMinutos : duracaoAtual;
     return calcularHorarioFim(horarioInicioEdit, duracao);
   }, [agendamento, servicosList, servicoEdit, horarioInicioEdit]);
+
+  const encaixesNoHorarioEdit = useMemo(() => {
+    if (!editando || !agendamento || !profissionalIdEdit || !horarioInicioEdit) return [];
+    const dataAlvo = agendamento.data || dataSelecionada;
+    if (dataAlvo !== dataSelecionada) return [];
+
+    const novoIni = parseTimeToMins(horarioInicioEdit);
+    const novoFim = parseTimeToMins(horarioFimEditCalculado);
+
+    return agendamentos.filter((a) => {
+      if (a.id === agendamento.id) return false;
+      if (a.profissionalId !== profissionalIdEdit) return false;
+      if (a.status === 'faltou' || a.status === 'cancelado') return false;
+      const aIni = parseTimeToMins(a.horarioInicio);
+      const aFim = parseTimeToMins(a.horarioFim);
+      return aIni < novoFim && aFim > novoIni;
+    });
+  }, [
+    editando,
+    agendamento,
+    profissionalIdEdit,
+    horarioInicioEdit,
+    horarioFimEditCalculado,
+    dataSelecionada,
+    agendamentos,
+  ]);
+
+  const handleEncaixarNesteHorario = useCallback(() => {
+    if (!agendamento || isDataPassada) return;
+    const caixaAtivo = useCaixaStore.getState().caixaAtivo;
+    if (!caixaAtivo) {
+      selecionarAgendamento(null);
+      abrirAlertaCaixaFechado();
+      return;
+    }
+
+    const prefill = {
+      profissionalId: agendamento.profissionalId,
+      data: agendamento.data || dataSelecionada,
+      horario: agendamento.horarioInicio,
+    };
+    setEditando(false);
+    setErroEdicao(null);
+    selecionarAgendamento(null);
+    abrirModalNovo(prefill);
+  }, [agendamento, isDataPassada, dataSelecionada, selecionarAgendamento, abrirAlertaCaixaFechado, abrirModalNovo]);
 
   const isHorarioExcecaoEdit = useMemo(() => {
     if (!editando || !profissionalIdEdit || !horarioInicioEdit) return false;
@@ -331,6 +387,9 @@ export function useModalDetalhesAgendamentoController() {
     profissionais,
     profissionalNome,
     podeEditar,
+    podeEncaixar,
+    handleEncaixarNesteHorario,
+    encaixesNoHorarioEdit,
     editando,
     profissionalIdEdit,
     setProfissionalIdEdit,

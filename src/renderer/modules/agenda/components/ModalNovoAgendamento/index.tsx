@@ -158,7 +158,7 @@ export function ModalNovoAgendamento() {
               <DatePicker
                 value={controller.data}
                 onChange={(val) => controller.setData(val)}
-                minDate={new Date()}
+                minDate={controller.hojeDate}
                 required
               />
             </div>
@@ -189,6 +189,23 @@ export function ModalNovoAgendamento() {
               />
             </div>
           </div>
+
+          {/* Aviso de Encaixe no Mesmo Horário */}
+          {controller.encaixesNoHorario.length > 0 && (
+            <div className="bg-[#e9c340]/10 border border-[#e9c340]/45 rounded-md px-3.5 py-2.5 text-xs text-[#eae2d3] flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#e9c340]/20 text-[#e9c340] shrink-0 font-bold text-sm">
+                +
+              </span>
+              <div>
+                <strong className="text-[#e9c340] font-semibold">Encaixe no mesmo horário:</strong>{' '}
+                Já existe atendimento agendado para{' '}
+                <span className="font-semibold text-[#e9c340]">
+                  {controller.encaixesNoHorario.map((a) => `${a.clienteNome} (${a.horarioInicio}-${a.horarioFim})`).join(', ')}
+                </span>
+                . Este agendamento será exibido lado a lado na grade.
+              </div>
+            </div>
+          )}
 
           {/* Aviso de Exceção de Horário */}
           {controller.isHorarioExcecao && (

@@ -21,9 +21,9 @@ export function AgendaView() {
   }
 
   return (
-    <main className="flex-1 flex flex-col h-full bg-[#16130b] text-[#eae2d3] font-inter overflow-hidden relative">
+    <main className="flex flex-col w-full h-full bg-[#16130b] text-[#eae2d3] font-inter overflow-auto relative">
       {/* Cabeçalho */}
-      <header className="flex flex-col gap-3 px-6 py-3.5 border-b border-[#1e1e1e] bg-[#110e06]">
+      <header className="sticky left-0 z-30 flex flex-col gap-3 px-6 py-3.5 border-b border-[#1e1e1e] bg-[#110e06] w-full shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-4">
           {/* Título + Navegação Minimalista de Calendário */}
           <div className="flex flex-wrap items-center gap-4">
@@ -38,14 +38,9 @@ export function AgendaView() {
             <div className="flex items-center gap-1.5 bg-[#1f1b13] border border-[#38342b] rounded-lg p-1">
               <button
                 type="button"
-                disabled={controller.isHoje}
                 onClick={controller.handleDiaAnterior}
-                className={`p-1.5 rounded-md transition-colors ${
-                  controller.isHoje
-                    ? 'text-[#99907b]/25 cursor-not-allowed'
-                    : 'text-[#99907b] hover:text-[#e9c340] hover:bg-[#2d2a20] cursor-pointer'
-                }`}
-                title={controller.isHoje ? 'Dias anteriores estão bloqueados' : 'Dia anterior'}
+                className="p-1.5 rounded-md text-[#99907b] hover:text-[#e9c340] hover:bg-[#2d2a20] transition-colors cursor-pointer"
+                title="Dia anterior"
                 aria-label="Dia anterior"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -56,7 +51,6 @@ export function AgendaView() {
               <DatePicker
                 value={controller.dataSelecionada}
                 onChange={controller.handleSelecionarData}
-                minDate={controller.hojeDate}
                 size="sm"
                 showActions={false}
                 className="w-34"
@@ -86,6 +80,16 @@ export function AgendaView() {
                 </button>
               )}
             </div>
+
+            {controller.isDataPassada && (
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#e9c340]/10 border border-[#e9c340]/30 text-[#e9c340] font-mono text-[10px] font-semibold uppercase"
+                title="Dias anteriores estão disponíveis apenas para visualização de agendamentos"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e9c340]" />
+                Histórico • Somente leitura
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -181,16 +185,25 @@ export function AgendaView() {
       </header>
 
       {/* Grade de Horários */}
-      <div className="flex-1 overflow-auto relative">
+      <div className="flex-1 w-full relative pb-16">
         <GradeHorarios />
       </div>
 
       {/* FAB — Novo Agendamento */}
       <button
         type="button"
-        className="fixed bottom-6 right-6 w-14 h-14 bg-[#e9c340] hover:bg-[#b8960c] text-[#3c2f00] rounded-full flex items-center justify-center shadow-2xl transition-all z-30 cursor-pointer font-bold hover:scale-105"
+        disabled={controller.isDataPassada}
+        className={`fixed bottom-6 right-6 w-14 h-14 bg-[#e9c340] text-[#3c2f00] rounded-full flex items-center justify-center shadow-2xl transition-all z-30 font-bold ${
+          controller.isDataPassada
+            ? 'opacity-40 cursor-not-allowed'
+            : 'hover:bg-[#b8960c] cursor-pointer hover:scale-105'
+        }`}
         aria-label="Criar novo agendamento"
-        title="Novo agendamento"
+        title={
+          controller.isDataPassada
+            ? 'Não é possível agendar em datas anteriores à data atual'
+            : 'Novo agendamento'
+        }
         onClick={() => controller.abrirModalNovo()}
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">

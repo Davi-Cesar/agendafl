@@ -18,7 +18,7 @@ export function GradeHorarios() {
   return (
     <div
       ref={controller.gridContainerRef}
-      className="flex flex-col w-full h-full bg-[#16130b] font-inter"
+      className="flex flex-col w-full bg-[#16130b] font-inter"
       style={{
         minWidth:
           controller.profFiltrados.length > 0
@@ -27,9 +27,9 @@ export function GradeHorarios() {
       }}
     >
       {/* Cabeçalho dos profissionais (sticky) */}
-      <div className="sticky top-0 z-20 flex bg-[#110e06] border-b border-[#1e1e1e]">
+      <div className="sticky top-0 z-20 flex w-full bg-[#110e06] border-b border-[#1e1e1e]">
         {/* Célula do relógio */}
-        <div className="w-12 min-w-[48px] shrink-0 h-9 flex items-center justify-center border-r border-[#1e1e1e]">
+        <div className="sticky left-0 z-30 bg-[#110e06] w-12 min-w-[48px] shrink-0 h-9 flex items-center justify-center border-r border-[#1e1e1e]">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#99907b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
@@ -92,13 +92,13 @@ export function GradeHorarios() {
       </div>
 
       {/* Corpo da grade */}
-      <div className="flex flex-1 relative">
+      <div className="flex w-full relative">
         {/* Coluna de horários */}
-        <div className="w-12 min-w-[48px] shrink-0 flex flex-col bg-[#110e06] border-r border-[#1e1e1e] select-none">
+        <div className="sticky left-0 z-10 w-12 min-w-[48px] shrink-0 flex flex-col bg-[#110e06] border-r border-[#1e1e1e] select-none">
           {controller.slots.map((slot) => (
             <div
               key={slot}
-              className="flex items-start justify-center pt-1 border-b border-[#1e1e1e]/40"
+              className="flex items-center justify-center border-b border-[#1e1e1e]/40"
               style={{ height: `${controller.slotHeight}px` }}
             >
               <span className="font-mono text-[10px] text-[#99907b]">{slot}</span>
@@ -109,7 +109,7 @@ export function GradeHorarios() {
         {/* Colunas dos profissionais com cards */}
         <div className="flex flex-1 min-w-0 overflow-visible">
           {controller.profFiltrados.map((prof) => {
-            const apts = controller.getAgendamentosDoProf(prof.id);
+            const aptsLayout = controller.getAgendamentosComLayoutDoProf(prof.id);
             const isBeingDragged = controller.draggedProfId === prof.id;
             const isOver = controller.dragOverProfId === prof.id;
             const side = controller.dropIndicatorSide;
@@ -149,12 +149,20 @@ export function GradeHorarios() {
                     return (
                       <div
                         key={slot}
-                        className={`border-b border-[#1e1e1e]/40 cursor-pointer select-none flex items-center justify-center transition-colors group relative px-1 ${
-                          isBloqueado ? 'bg-[#1e1517]/90 text-[#ffb4ab]/60 hover:bg-[#2b1d20]' : 'bg-[#0f0d07]/90 text-[#99907b]/30 hover:bg-[#1a160d]'
+                        className={`border-b border-[#1e1e1e]/40 select-none flex items-center justify-center transition-colors group relative px-1 ${
+                          controller.isDataPassada ? 'cursor-default' : 'cursor-pointer'
+                        } ${
+                          isBloqueado
+                            ? `bg-[#1e1517]/90 text-[#ffb4ab]/60 ${controller.isDataPassada ? '' : 'hover:bg-[#2b1d20]'}`
+                            : `bg-[#0f0d07]/90 text-[#99907b]/30 ${controller.isDataPassada ? '' : 'hover:bg-[#1a160d]'}`
                         } ${isSlotDestinoAnim ? 'animate-dest-pulse ring-1 ring-inset ring-[#e9c340]/50' : ''}`}
                         style={{ height: `${controller.slotHeight}px` }}
                         title={
-                          isBloqueado
+                          controller.isDataPassada
+                            ? isBloqueado
+                              ? (motivoExcecao || 'Exceção (Bloqueado)')
+                              : 'Data anterior — somente visualização'
+                            : isBloqueado
                             ? (motivoExcecao || 'Exceção (Bloqueado) — Clique para agendar em exceção')
                             : 'Profissional não atende neste horário — Clique para abrir Exceção neste horário'
                         }
@@ -164,12 +172,12 @@ export function GradeHorarios() {
                           <span className="font-mono text-[8px] px-1 py-0.5 rounded bg-[#ffb4ab]/10 border border-[#ffb4ab]/20 text-[#ffb4ab]/80 truncate max-w-full">
                             🚫 {motivoExcecao || 'Bloqueado'}
                           </span>
-                        ) : (
+                        ) : !controller.isDataPassada ? (
                           <span className="inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded border border-dashed border-[#38342b]/60 text-[#99907b]/60 group-hover:text-[#e9c340] group-hover:border-[#e9c340]/50 transition-colors max-w-full truncate">
                             <ThreeDotsIcon className="w-2.5 h-2.5 shrink-0" />
                             <span className="truncate">Exceção</span>
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     );
                   }
@@ -177,18 +185,28 @@ export function GradeHorarios() {
                   return (
                     <div
                       key={slot}
-                      className={`border-b border-[#1e1e1e]/40 transition-colors cursor-pointer relative group ${
+                      className={`border-b border-[#1e1e1e]/40 transition-colors relative group ${
+                        controller.isDataPassada ? 'cursor-default' : 'cursor-pointer'
+                      } ${
                         isAtendimentoExtra
-                          ? 'bg-[#221c10]/60 border-l-2 border-l-[#e9c340] hover:bg-[#2e2615]'
+                          ? `bg-[#221c10]/60 border-l-2 border-l-[#e9c340] ${controller.isDataPassada ? '' : 'hover:bg-[#2e2615]'}`
+                          : controller.isDataPassada
+                          ? ''
                           : 'hover:bg-[#1f1b13]'
                       } ${isSlotDestinoAnim ? 'animate-dest-pulse ring-1 ring-inset ring-[#e9c340]/50' : ''}`}
                       style={{ height: `${controller.slotHeight}px` }}
                       aria-label={`${slot} — ${prof.nome}`}
-                      title={isAtendimentoExtra ? `••• Exceção: ${motivoExcecao || 'Atendimento Extra'}` : undefined}
+                      title={
+                        isAtendimentoExtra
+                          ? `••• Exceção: ${motivoExcecao || 'Atendimento Extra'}`
+                          : controller.isDataPassada
+                          ? 'Data anterior — somente visualização'
+                          : undefined
+                      }
                       onClick={() => controller.handleSlotClick(prof.id, slot, disponivel)}
                     >
                       {isAtendimentoExtra && (
-                        <span className="absolute top-1 right-1 inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded bg-[#e9c340]/15 text-[#e9c340] border border-[#e9c340]/30 font-medium max-w-[90%] truncate">
+                        <span className="absolute top-1/2 -translate-y-1/2 right-1 inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded bg-[#e9c340]/15 text-[#e9c340] border border-[#e9c340]/30 font-medium max-w-[90%] truncate">
                           <ThreeDotsIcon className="w-2 h-2 shrink-0" />
                           <span className="truncate">Exceção</span>
                         </span>
@@ -197,54 +215,42 @@ export function GradeHorarios() {
                   );
                 })}
 
-                {/* Cards de agendamento */}
-                {apts.map((apt) => {
+                {/* Cards de agendamento (com suporte a encaixes lado a lado) */}
+                {aptsLayout.map(({ apt, colIndex, totalCols, proxInicioNaSubColunaMin }) => {
                   const { top, height } = controller.calcGeometry(apt.horarioInicio, apt.horarioFim);
-                  const { isExcecao: isHorarioExcecao } = controller.getDisponibilidadeProfissionalNoSlot(
-                    apt.profissionalId,
-                    apt.horarioInicio
-                  );
                   const statusCfg = controller.getStatusConfig(apt.status);
                   const corStatus = statusCfg.cor;
-                  const statusLabel = statusCfg.label.toUpperCase();
-                  const isEmAtendimento = apt.status === 'em_atendimento';
 
                   const [hIni, mIni] = apt.horarioInicio.split(':').map(Number);
-                  const [hFim, mFim] = apt.horarioFim.split(':').map(Number);
                   const inicioMin = (hIni || 0) * 60 + (mIni || 0);
-                  const fimMin = (hFim || 0) * 60 + (mFim || 0);
-
-                  // Verifica se há outro agendamento logo abaixo para evitar sobreposição
-                  const proxInicioMin = apts
-                    .filter((other) => other.id !== apt.id)
-                    .map((other) => {
-                      const [oh, om] = other.horarioInicio.split(':').map(Number);
-                      return (oh || 0) * 60 + (om || 0);
-                    })
-                    .filter((otherIni) => otherIni >= fimMin)
-                    .sort((a, b) => a - b)[0];
 
                   const espacoAteProximoPx =
-                    proxInicioMin != null ? ((proxInicioMin - inicioMin) / 30) * controller.slotHeight : controller.slotHeight;
+                    proxInicioNaSubColunaMin != null
+                      ? ((proxInicioNaSubColunaMin - inicioMin) / 30) * controller.slotHeight
+                      : controller.slotHeight;
 
-                  // Mantém o tamanho padrão completo do card (slotHeight - 4, igual ao de 30 min) quando há espaço livre abaixo,
-                  // compactando apenas quando existir outro agendamento logo em seguida antes de completar 30 min.
+                  // Mantém o tamanho padrão compacto do card (slotHeight - 4) quando há espaço livre abaixo,
+                  // compactando apenas quando existir outro agendamento logo em seguida na mesma sub-coluna.
                   const alturaMinimaDesejada =
-                    proxInicioMin != null && espacoAteProximoPx < controller.slotHeight
-                      ? Math.max(22, espacoAteProximoPx - 3)
+                    proxInicioNaSubColunaMin != null && espacoAteProximoPx < controller.slotHeight
+                      ? Math.max(18, espacoAteProximoPx - 2)
                       : controller.slotHeight - 4;
                   const cardHeight = Math.max(height - 4, alturaMinimaDesejada);
-                  const isCompactoLinhaUnica = cardHeight < 38;
-                  const isCompactoDuasLinhas = !isCompactoLinhaUnica && cardHeight < 52;
+                  const isCardAlto = cardHeight >= 48;
+                  const isEncaixeDividido = totalCols > 1;
 
                   const tooltipCard = `${apt.clienteNome} — ${apt.servico} (${apt.horarioInicio} - ${apt.horarioFim}) • ${statusCfg.label}${
-                    apt.observacoes ? `\nObs: ${apt.observacoes}` : ''
-                  }`;
+                    apt.comandaNumero ? ` • Comanda ${apt.comandaNumero}` : ''
+                  }${isEncaixeDividido ? ' • Encaixe' : ''}${apt.observacoes ? `\nObs: ${apt.observacoes}` : ''}`;
 
                   const moveAnim = controller.getCardMoveAnimation(apt, top);
-                  const corTextoStatus = controller.getStatusTextColor(corStatus);
+                  const leftPercent = (colIndex / totalCols) * 100;
+                  const widthPercent = 100 / totalCols;
+
                   const cardStyle: React.CSSProperties & Record<string, string | number> = {
                     top: `${top + 2}px`,
+                    left: `calc(${leftPercent}% + 2px)`,
+                    width: `calc(${widthPercent}% - 4px)`,
                     height: `${cardHeight}px`,
                     minHeight: `${cardHeight}px`,
                     backgroundColor: controller.isLightTheme ? '#fcfaf5' : '#15120b',
@@ -265,149 +271,33 @@ export function GradeHorarios() {
                     <div
                       key={apt.id}
                       ref={moveAnim.isMoving ? controller.movingCardRef : undefined}
-                      className={`group/card absolute left-0.5 right-0.5 rounded-md overflow-hidden text-xs cursor-pointer transition-all duration-200 ease-out hover:scale-[1.03] hover:-translate-y-0.5 hover:z-40 hover:!h-auto border border-l-[3px] text-[#eae2d3] ${
+                      className={`group/card absolute rounded-md overflow-hidden text-xs cursor-pointer transition-all duration-200 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:z-40 hover:!h-auto border border-l-[3px] text-[#eae2d3] ${
                         controller.isLightTheme
                           ? 'shadow-sm hover:shadow-[0_10px_24px_rgba(31,27,19,0.16)]'
                           : 'shadow-md hover:shadow-[0_12px_28px_rgba(0,0,0,0.75)]'
                       } ${
                         moveAnim.isMoving ? 'animate-card-glide z-[45] ring-2 ring-[#e9c340]/70' : 'z-10'
                       } ${
-                        isCompactoLinhaUnica
-                          ? 'px-1.5 py-0.5 flex items-center justify-between gap-1 hover:py-1.5'
-                          : isCompactoDuasLinhas
-                          ? 'px-1.5 py-1 flex flex-col justify-center gap-0.5'
-                          : 'px-1.5 py-1 flex flex-col justify-between gap-0.5'
+                        isCardAlto
+                          ? `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-1 flex flex-col justify-center gap-1`
+                          : `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-0.5 flex items-center justify-between gap-1 hover:py-1`
                       }`}
                       style={cardStyle}
                       role="button"
                       title={tooltipCard}
-                      aria-label={`Agendamento de ${apt.clienteNome} — ${apt.servico}`}
+                      aria-label={`Agendamento de ${apt.clienteNome}${apt.comandaNumero ? ` — Comanda ${apt.comandaNumero}` : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         controller.handleCardClick(apt);
                       }}
                     >
-                      {isCompactoLinhaUnica ? (
+                      {isCardAlto ? (
                         <>
-                          <div className="flex items-center gap-1 min-w-0 flex-1">
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${isEmAtendimento ? 'animate-ping' : ''}`}
-                              style={{ backgroundColor: corStatus }}
-                              title={statusLabel}
-                            />
-                            <span className="font-sora font-semibold text-[10px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight">
-                              {apt.clienteNome}
-                            </span>
-                            {apt.observacoes && (
-                              <span className="text-[9px] shrink-0" title={`Observação: ${apt.observacoes}`}>
-                                📝
-                              </span>
-                            )}
+                          <div className="font-sora font-semibold text-[13px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight min-w-0">
+                            {apt.clienteNome}
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span className="font-mono text-[8px] text-[#eae2d3]/90 font-medium whitespace-nowrap">
-                              {apt.horarioInicio}
-                            </span>
-                            {apt.comandaNumero && (
-                              <button
-                                type="button"
-                                className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[7px] font-bold transition-all cursor-pointer z-20 leading-none"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  controller.handleAbrirComandaDireta(apt);
-                                }}
-                                title="Clique para ver detalhes da Comanda"
-                              >
-                                {apt.comandaNumero}
-                              </button>
-                            )}
-                          </div>
-                        </>
-                      ) : isCompactoDuasLinhas ? (
-                        <>
-                          <div className="flex items-center justify-between gap-1 min-w-0">
-                            <div className="flex items-center gap-1 min-w-0 flex-1">
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${isEmAtendimento ? 'animate-ping' : ''}`}
-                                style={{ backgroundColor: corStatus }}
-                                title={statusLabel}
-                              />
-                              <span className="font-sora font-semibold text-[11px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight">
-                                {apt.clienteNome}
-                              </span>
-                            </div>
-                            <span className="font-mono text-[8px] text-[#eae2d3]/90 font-medium shrink-0">
-                              {apt.horarioInicio}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-1 min-w-0">
-                            <span className="font-inter text-[10px] text-[#eae2d3]/85 truncate leading-tight">
-                              {apt.servico} {apt.observacoes ? '📝' : ''}
-                            </span>
-                            {apt.comandaNumero && (
-                              <button
-                                type="button"
-                                className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[7px] font-bold transition-all cursor-pointer z-20 shrink-0 leading-none"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  controller.handleAbrirComandaDireta(apt);
-                                }}
-                                title="Clique para ver detalhes da Comanda"
-                              >
-                                {apt.comandaNumero}
-                              </button>
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between gap-1 font-mono text-[8px] min-w-0 leading-none">
-                            <span className="text-[#eae2d3]/95 font-medium whitespace-nowrap shrink-0">
-                              {apt.horarioInicio}-{apt.horarioFim}
-                            </span>
-                            <div className="flex items-center gap-0.5 min-w-0">
-                              {isHorarioExcecao && (
-                                <span
-                                  className="inline-flex items-center px-1 py-0.5 rounded bg-[#e9c340]/20 text-[#e9c340] border border-[#e9c340]/45 font-bold text-[7px] leading-none shrink-0"
-                                  title="Exceção: profissional fora do horário padrão"
-                                >
-                                  <ThreeDotsIcon className="w-2 h-2" />
-                                </span>
-                              )}
-                              <span
-                                className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border font-bold tracking-tight text-[7px] leading-none min-w-0 max-w-full"
-                                style={{
-                                  backgroundColor: hexToRgba(corStatus, controller.isLightTheme ? 0.14 : 0.24),
-                                  borderColor: hexToRgba(corStatus, controller.isLightTheme ? 0.42 : 0.55),
-                                  color: corTextoStatus,
-                                }}
-                                title={statusLabel}
-                              >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${isEmAtendimento ? 'animate-ping' : ''}`}
-                                  style={{ backgroundColor: corStatus }}
-                                />
-                                <span className="truncate">{statusLabel}</span>
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="min-w-0">
-                            <div className="font-sora font-semibold text-[11px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight">
-                              {apt.clienteNome}
-                            </div>
-                            <div className="font-inter text-[10px] text-[#eae2d3]/85 truncate group-hover/card:whitespace-normal leading-tight flex items-center gap-0.5">
-                              <span className="truncate">{apt.servico}</span>
-                              {apt.observacoes && (
-                                <span className="text-[9px] shrink-0" title={`Observação: ${apt.observacoes}`}>
-                                  📝
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
                           {apt.comandaNumero && (
-                            <div className="flex items-center justify-end">
+                            <div className="flex items-center">
                               <button
                                 type="button"
                                 className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1.5 py-0.5 rounded font-mono text-[8px] font-bold transition-all cursor-pointer z-20 leading-none truncate max-w-full"
@@ -420,6 +310,25 @@ export function GradeHorarios() {
                                 Comanda {apt.comandaNumero}
                               </button>
                             </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-sora font-semibold text-[12px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight min-w-0 flex-1">
+                            {apt.clienteNome}
+                          </span>
+                          {apt.comandaNumero && (
+                            <button
+                              type="button"
+                              className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[8px] font-bold transition-all cursor-pointer z-20 shrink-0 leading-none"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                controller.handleAbrirComandaDireta(apt);
+                              }}
+                              title={`Clique para ver detalhes da Comanda ${apt.comandaNumero}`}
+                            >
+                              {apt.comandaNumero}
+                            </button>
                           )}
                         </>
                       )}

@@ -42,7 +42,8 @@ export function useAgendaViewController() {
 
   const isCaixaAberto = Boolean(caixaAtivo);
   const hojeStr = getDataHojeLocal();
-  const isHoje = dataSelecionada <= hojeStr;
+  const isHoje = dataSelecionada === hojeStr;
+  const isDataPassada = dataSelecionada < hojeStr;
   const hojeDate = useMemo(() => {
     const partes = hojeStr.split('-');
     return new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
@@ -60,10 +61,7 @@ export function useAgendaViewController() {
   }, [dataSelecionada]);
 
   const handleDiaAnterior = useCallback(() => {
-    const anterior = deslocarDataIso(dataSelecionada, -1);
-    const hoje = getDataHojeLocal();
-    if (anterior < hoje) return;
-    setDataSelecionada(anterior);
+    setDataSelecionada(deslocarDataIso(dataSelecionada, -1));
   }, [dataSelecionada, setDataSelecionada]);
 
   const handleProximoDia = useCallback(() => {
@@ -77,8 +75,6 @@ export function useAgendaViewController() {
   const handleSelecionarData = useCallback(
     (novaData: string) => {
       if (!novaData) return;
-      const hoje = getDataHojeLocal();
-      if (novaData < hoje) return;
       setDataSelecionada(novaData);
     },
     [setDataSelecionada]
@@ -93,13 +89,16 @@ export function useAgendaViewController() {
 
   const abrirModalNovoComValidacao = useCallback(
     (payload?: { profissionalId?: string; horario?: string }) => {
+      if (dataSelecionada < getDataHojeLocal()) {
+        return;
+      }
       if (!isCaixaAberto) {
         abrirAlertaCaixaFechado();
         return;
       }
       abrirModalNovo(payload);
     },
-    [isCaixaAberto, abrirModalNovo, abrirAlertaCaixaFechado]
+    [dataSelecionada, isCaixaAberto, abrirModalNovo, abrirAlertaCaixaFechado]
   );
 
   const fecharAlertaCaixa = useCallback(() => {
@@ -115,6 +114,7 @@ export function useAgendaViewController() {
     dataSelecionada,
     dataFormatada,
     isHoje,
+    isDataPassada,
     hojeDate,
     handleDiaAnterior,
     handleProximoDia,

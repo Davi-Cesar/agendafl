@@ -8,15 +8,32 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Versão atual (`package.json`)** | `1.2.4` |
-| **Data do último build** | `2026-12-08` |
-| **Instalador Windows (NSIS oneClick)** | `release/Agenda-FL-Setup-1.2.4.exe` (~76 MB) |
+| **Versão atual (`package.json`)** | `1.2.5` |
+| **Data do último build** | `2026-12-15` |
+| **Instalador Windows (NSIS oneClick)** | `release/Agenda-FL-Setup-1.2.5.exe` (~76 MB) |
 | **Manifesto OTA** | `release/latest.yml` (GitHub Releases: `Davi-Cesar/agendafl`) |
 | **Banco de dados** | Supabase (`https://jwtvrbifxeaudizamunl.supabase.co`) |
 
 ---
 
 ## 2. Histórico de Versões (Changelog)
+
+### `v1.2.5` — 2026-12-15 *(Grade 07:00–20:00 Compacta, Histórico de Dias Anteriores, Encaixe no Mesmo Horário e Pagamento em até 3 Formas)*
+* **Grade de Horários Compacta e Expandida das 07:00 às 20:00 (`agenda`):**
+  * Estendida a grade até `20:00` (`GRADE_INICIO = '07:00'`, `GRADE_FIM = '20:30'`) e reduzida a altura das linhas de `66px` para `34px` (`GradeHorarios/controller.ts`).
+  * Simplificados os cards de agendamento para exibir apenas **Nome da cliente** (fonte aumentada para `12px`/`13px`), badge clicável da **Comanda** (quando criada) e cor/borda do status (`GradeHorarios/index.tsx`).
+  * Adaptado o layout da `AgendaView` e `app.tsx` para scroll contínuo na tela inteira em janela maximizada, mantendo cabeçalho dos profissionais fixo no topo (`sticky top-0`) e coluna de horários fixa à esquerda (`sticky left-0`).
+* **Acesso a Dias Anteriores em Modo Somente Leitura (`agenda`):**
+  * Liberada a navegação para datas anteriores no seletor de data e botão "Dia anterior" (`AgendaView`), exibindo selo **Histórico • Somente leitura**.
+  * Mantido o bloqueio de criação/edição de agendamentos em datas passadas na grade, FAB `+`, modais, store e serviço.
+* **Encaixe de Cliente no Mesmo Horário (`agenda` + `docs/permitir_encaixe_agendamento_migration.sql`):**
+  * Adicionado botão **+ Encaixe** no `ModalDetalhesAgendamento`, aviso informativo de encaixe nos modais e distribuição automática lado a lado (`calcularLayoutSobreposicao`) na `GradeHorarios`.
+  * Atualizada a validação de `agenda.service.ts` e criada a migration `docs/permitir_encaixe_agendamento_migration.sql` para liberar encaixes de clientes diferentes mantendo proteção contra duplicidade exata do mesmo cliente.
+* **Pagamento em até 3 Formas Diferentes (`comandas` + `caixa`):**
+  * Refatorada a seção de pagamento em `CriarComandaView` com seletor de **1 Forma**, **2 Formas** ou **3 Formas**, recálculo automático do restante, validação de fechamento e trava contra formas repetidas.
+  * Melhorada a exibição de múltiplos métodos de pagamento em tags organizadas no `ResumoCaixa`.
+
+---
 
 ### `v1.2.4` — 2026-12-08 *(Grade 07:00, Aniversário DD/MM, Desconto na Comanda e Correção de Pagamentos no Caixa)*
 * **Grade de Horários a partir das 07:00 (`agenda`):**

@@ -1,4 +1,5 @@
 import { supabase } from '@shared/supabase/client';
+import { getDataHojeLocal } from '@shared/lib/formatters';
 import {
   AgendamentoSchema,
   CriarAgendamentoDTO,
@@ -310,19 +311,23 @@ function formatarErroConflitoBanco(mensagem?: string): string | null {
   return null;
 }
 
-async function verificarConflitoHorarioNoSupabase(params: {
+async function verificarDuplicidadeMesmoClienteNoSupabase(params: {
   profissionalId: string;
   data: string;
   horarioInicio: string;
-  horarioFim: string;
+  clienteId?: string;
+  clienteNome?: string;
   ignorarAgendamentoId?: string;
 }): Promise<void> {
-  const novoIni = horarioParaMinutos(params.horarioInicio);
-  const novoFim = horarioParaMinutos(params.horarioFim);
+  const inicioNormalizado = String(params.horarioInicio || '').slice(0, 5);
+  const nomeAlvo = params.clienteNome?.trim().toLowerCase() || '';
+  const idAlvo = params.clienteId && /^[0-9a-fA-F-]{36}$/.test(params.clienteId) ? params.clienteId : undefined;
+
+  if (!idAlvo && !nomeAlvo) return;
 
   let query = supabase
     .from('agendamentos')
-    .select('id, horario_inicio, horario_fim, status, clientes (nome)')
+    .select('id, cliente_id, horario_inicio, horario_fim, status, clientes (nome)')
     .eq('profissional_id', params.profissionalId)
     .eq('data', params.data)
     .neq('status', 'faltou')
@@ -335,35 +340,36 @@ async function verificarConflitoHorarioNoSupabase(params: {
   const { data: existentes, error } = await query;
   if (error || !existentes) return;
 
-  const conflito = existentes.find((row: any) => {
-    const ini = horarioParaMinutos(row.horario_inicio);
-    const fim = horarioParaMinutos(row.horario_fim);
-    return ini < novoFim && fim > novoIni;
+  const duplicado = existentes.find((row: any) => {
+    const hIni = String(row.horario_inicio || '').slice(0, 5);
+    if (hIni !== inicioNormalizado) return false;
+
+    const cli = Array.isArray(row.clientes) ? row.clientes[0] : row.clientes;
+    const nomeRow = String(cli?.nome || '').trim().toLowerCase();
+
+    if (idAlvo && row.cliente_id) {
+      return row.cliente_id === idAlvo;
+    }
+    return Boolean(nomeAlvo) && nomeRow === nomeAlvo;
   });
 
-  if (conflito) {
-    const cli = Array.isArray((conflito as any).clientes)
-      ? (conflito as any).clientes[0]
-      : (conflito as any).clientes;
-    const nomeCli = cli?.nome || 'outro cliente';
-    const hIni = String((conflito as any).horario_inicio || '').slice(0, 5);
-    const hFim = String((conflito as any).horario_fim || '').slice(0, 5);
+  if (duplicado) {
+    const cli = Array.isArray((duplicado as any).clientes)
+      ? (duplicado as any).clientes[0]
+      : (duplicado as any).clientes;
+    const nomeCli = cli?.nome || params.clienteNome || 'Este cliente';
     throw new Error(
-      `Conflito de horário: ${nomeCli} já está agendado(a) das ${hIni} às ${hFim} neste profissional. A agenda foi atualizada — escolha outro horário ou outro profissional.`
+      `${nomeCli} já está agendado(a) às ${inicioNormalizado} com este profissional nesta data.`
     );
   }
 }
 
 export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promise<Agendamento> {
   const valid = CriarAgendamentoDTO.parse(input);
+  if (valid.data < getDataHojeLocal()) {
+    throw new Error('Não é possível criar agendamentos em datas anteriores à data atual.');
+  }
   const nomeClienteLimpo = valid.clienteNome.trim();
-
-  await verificarConflitoHorarioNoSupabase({
-    profissionalId: valid.profissionalId,
-    data: valid.data,
-    horarioInicio: valid.horarioInicio,
-    horarioFim: valid.horarioFim,
-  });
 
   let clienteId = valid.clienteId?.trim() || nomeClienteLimpo;
   const isUuid = /^[0-9a-fA-F-]{36}$/.test(clienteId);
@@ -388,6 +394,15 @@ export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promi
       clienteId = novoCliente.id;
     }
   }
+
+  // Permite encaixe de clientes diferentes no mesmo horário; bloqueia apenas duplicidade do mesmo cliente
+  await verificarDuplicidadeMesmoClienteNoSupabase({
+    profissionalId: valid.profissionalId,
+    data: valid.data,
+    horarioInicio: valid.horarioInicio,
+    clienteId,
+    clienteNome: nomeClienteLimpo,
+  });
 
   let servicoId = valid.servico;
   const isServicoUuid = /^[0-9a-fA-F-]{36}$/.test(valid.servico);
@@ -495,7 +510,7 @@ export async function atualizarAgendamentoNoSupabase(
   // Preserva metadados internos ([STATUS:...] e [COMANDA:...]) gravados em observacoes
   const { data: atual } = await supabase
     .from('agendamentos')
-    .select('data, status, observacoes')
+    .select('cliente_id, data, status, observacoes')
     .eq('id', valid.id)
     .maybeSingle();
 
@@ -504,11 +519,11 @@ export async function atualizarAgendamentoNoSupabase(
   }
 
   if (atual.status !== 'faltou' && atual.status !== 'cancelado' && atual.data) {
-    await verificarConflitoHorarioNoSupabase({
+    await verificarDuplicidadeMesmoClienteNoSupabase({
       profissionalId: valid.profissionalId,
       data: atual.data,
       horarioInicio: valid.horarioInicio,
-      horarioFim: valid.horarioFim,
+      clienteId: atual.cliente_id || undefined,
       ignorarAgendamentoId: valid.id,
     });
   }

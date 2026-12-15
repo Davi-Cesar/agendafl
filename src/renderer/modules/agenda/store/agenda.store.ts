@@ -142,6 +142,11 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
   },
 
   criarAgendamento: async (input: CriarAgendamentoInput) => {
+    if (input.data < getDataHojeLocal()) {
+      const msg = 'Não é possível criar agendamentos em datas anteriores à data atual.';
+      set({ erro: msg });
+      throw new Error(msg);
+    }
     set({ carregando: true, erro: null });
     try {
       await agendaService.salvarNovoAgendamento(input);
@@ -221,6 +226,10 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
   },
 
   abrirModalNovo: (prefill) => {
+    const dataAlvo = prefill?.data || get().dataSelecionada;
+    if (dataAlvo < getDataHojeLocal()) {
+      return;
+    }
     set({ modalNovoAberto: true, modalNovoPrefill: prefill || null });
   },
 

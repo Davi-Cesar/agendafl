@@ -3,6 +3,7 @@ import { useAgendaStore } from '../../store/agenda.store';
 import { CriarAgendamentoDTO, type CriarAgendamentoInput, type ServicoItem } from '../../schemas/agendamento.schema';
 import * as agendaService from '../../services/agenda.service';
 import { calcularHorarioFim } from '@shared/lib/utils';
+import { getDataHojeLocal } from '@shared/lib/formatters';
 
 function parseTimeToMins(tStr: string): number {
   if (!tStr) return 0;
@@ -13,6 +14,7 @@ function parseTimeToMins(tStr: string): number {
 export function useModalNovoAgendamentoController() {
   const aberto = useAgendaStore((s) => s.modalNovoAberto);
   const prefill = useAgendaStore((s) => s.modalNovoPrefill);
+  const agendamentos = useAgendaStore((s) => s.agendamentos);
   const profissionais = useAgendaStore((s) => s.profissionais);
   const horariosMap = useAgendaStore((s) => s.horariosMap);
   const excecoesMap = useAgendaStore((s) => s.excecoesMap);
@@ -36,6 +38,12 @@ export function useModalNovoAgendamentoController() {
   const [autocompleteVisible, setAutocompleteVisible] = useState(false);
   const servicosReqIdRef = useRef(0);
   const clientesReqIdRef = useRef(0);
+
+  const hojeStr = getDataHojeLocal();
+  const hojeDate = useMemo(() => {
+    const partes = hojeStr.split('-');
+    return new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+  }, [hojeStr]);
 
   const setClienteNome = useCallback((valor: string) => {
     setClienteNomeState(valor);
@@ -81,9 +89,11 @@ export function useModalNovoAgendamentoController() {
       setServicosList([]);
       setObservacoes('');
       setErro(null);
+      const hoje = getDataHojeLocal();
+      const dataInicial = prefill?.data || dataSelecionada;
       setProfissionalId(profInicial);
       setHorarioInicio(prefill?.horario || '09:00');
-      setData(prefill?.data || dataSelecionada);
+      setData(dataInicial < hoje ? hoje : dataInicial);
 
       // Carrega apenas serviços vinculados ao profissional selecionado
       carregarServicosDoProfissional(profInicial);
@@ -128,6 +138,24 @@ export function useModalNovoAgendamentoController() {
     },
     [carregarServicosDoProfissional, servico]
   );
+
+  // Identifica se já há agendamentos no mesmo profissional/horário (sinalização de encaixe)
+  const encaixesNoHorario = useMemo(() => {
+    if (!profissionalId || !data || !horarioInicio || data !== dataSelecionada) return [];
+    const servicoObj = servicosList.find((s) => s.nome === servico);
+    const duracao = servicoObj ? servicoObj.duracaoMinutos : 60;
+    const horarioFim = calcularHorarioFim(horarioInicio, duracao);
+    const novoIni = parseTimeToMins(horarioInicio);
+    const novoFim = parseTimeToMins(horarioFim);
+
+    return agendamentos.filter((a) => {
+      if (a.profissionalId !== profissionalId) return false;
+      if (a.status === 'faltou' || a.status === 'cancelado') return false;
+      const aIni = parseTimeToMins(a.horarioInicio);
+      const aFim = parseTimeToMins(a.horarioFim);
+      return aIni < novoFim && aFim > novoIni;
+    });
+  }, [profissionalId, data, dataSelecionada, horarioInicio, servico, servicosList, agendamentos]);
 
   // Verifica se o profissional atende normalmente no horário e data selecionados
   const isHorarioExcecao = useMemo(() => {
@@ -183,6 +211,11 @@ export function useModalNovoAgendamentoController() {
       e.preventDefault();
       setErro(null);
 
+      if (data < getDataHojeLocal()) {
+        setErro('Não é possível criar agendamentos em datas anteriores à data atual.');
+        return;
+      }
+
       const servicoObj = servicosList.find((s) => s.nome === servico);
       const duracao = servicoObj ? servicoObj.duracaoMinutos : 60;
       const horarioFim = calcularHorarioFim(horarioInicio, duracao);
@@ -227,9 +260,11 @@ export function useModalNovoAgendamentoController() {
     handleProfissionalChange,
     data,
     setData,
+    hojeDate,
     horarioInicio,
     setHorarioInicio,
     isHorarioExcecao,
+    encaixesNoHorario,
     observacoes,
     setObservacoes,
     erro,

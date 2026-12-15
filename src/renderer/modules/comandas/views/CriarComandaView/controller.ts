@@ -15,6 +15,42 @@ export interface CriarComandaViewProps {
   dados: any;
 }
 
+export interface PagamentoFormItem {
+  id: string;
+  forma: FormaPagamentoTipo;
+  valor: number;
+}
+
+const MAX_FORMAS_PAGAMENTO = 3;
+const ORDEM_PADRAO_FORMAS: FormaPagamentoTipo[] = [
+  'pix_bricia',
+  'dinheiro',
+  'credito',
+  'debito',
+  'pix_flavia',
+];
+
+function escolherProximaFormaLivre(usadas: FormaPagamentoTipo[]): FormaPagamentoTipo {
+  const livre = ORDEM_PADRAO_FORMAS.find((f) => !usadas.includes(f));
+  return livre || ORDEM_PADRAO_FORMAS[0];
+}
+
+function distribuirTotalIgualmente(total: number, quantidade: number): number[] {
+  if (quantidade <= 1) return [Number(Math.max(0, total).toFixed(2))];
+  const base = Number((Math.max(0, total) / quantidade).toFixed(2));
+  const valores: number[] = [];
+  let acumulado = 0;
+  for (let i = 0; i < quantidade; i++) {
+    if (i === quantidade - 1) {
+      valores.push(Number(Math.max(0, total - acumulado).toFixed(2)));
+    } else {
+      valores.push(base);
+      acumulado = Number((acumulado + base).toFixed(2));
+    }
+  }
+  return valores;
+}
+
 export function useCriarComandaViewController(dados: any) {
   const setComandaAtivaAgenda = useAgendaStore((s) => s.setComandaAtivaView);
   const setComandaAtivaComandas = useComandasStore((s) => s.setComandaAtivaView);
@@ -54,13 +90,10 @@ export function useCriarComandaViewController(dados: any) {
   const [descontoGeralTipo, setDescontoGeralTipoState] = useState<DescontoTipo>('valor_fixo');
   const [descontoGeralInput, setDescontoGeralInput] = useState<number>(0);
 
-  // Controle de Formas de Pagamento (Forma Única vs 2 Formas)
-  const [dividirPagamento, setDividirPagamentoState] = useState<boolean>(false);
-  const [formaPagamento1, setFormaPagamento1] = useState<FormaPagamentoTipo>('pix_bricia');
-  const [valorForma1, setValorForma1] = useState<number>(0);
-
-  const [formaPagamento2, setFormaPagamento2] = useState<FormaPagamentoTipo>('dinheiro');
-  const [valorForma2, setValorForma2] = useState<number>(0);
+  // Controle de Formas de Pagamento (1, 2 ou até 3 Formas Diferentes)
+  const [pagamentosForm, setPagamentosForm] = useState<PagamentoFormItem[]>([
+    { id: 'pg-1', forma: 'pix_bricia', valor: 0 },
+  ]);
 
   // Cálculo consolidado de valores (itens + desconto geral da comanda)
   const { subtotal, descontosItens, descontoGeralValor, basePosItens, descontos, total } = useMemo(() => {
@@ -96,30 +129,164 @@ export function useCriarComandaViewController(dados: any) {
     setDescontoGeralInput(0);
   }, []);
 
-  // Mantém a soma das 2 formas de pagamento sincronizada quando o total muda (ex.: desconto ou item alterado)
+  // Mantém a soma das formas de pagamento sincronizada quando o total muda (ex.: desconto ou item alterado)
   useEffect(() => {
-    if (!dividirPagamento) return;
-    setValorForma1((prev1) => {
-      const clamped1 = Number(Math.min(Math.max(0, prev1), total).toFixed(2));
-      setValorForma2(Number(Math.max(0, total - clamped1).toFixed(2)));
-      return clamped1;
+    setPagamentosForm((prev) => {
+      if (prev.length <= 1) {
+        const unico = prev[0] || { id: 'pg-1', forma: 'pix_bricia' as FormaPagamentoTipo, valor: 0 };
+        const novoValor = Number(Math.max(0, total).toFixed(2));
+        if (unico.valor === novoValor && prev.length === 1) return prev;
+        return [{ ...unico, valor: novoValor }];
+      }
+
+      const somaAnteriores = prev
+        .slice(0, -1)
+        .reduce((acc, item) => acc + Math.max(0, Number(item.valor || 0)), 0);
+
+      // Se as parcelas anteriores já excedem o novo total, redistribui igualmente
+      if (somaAnteriores > total) {
+        const dist = distribuirTotalIgualmente(total, prev.length);
+        return prev.map((item, idx) => ({ ...item, valor: dist[idx] }));
+      }
+
+      const restanteUltimo = Number(Math.max(0, total - somaAnteriores).toFixed(2));
+      const ultimoAtual = prev[prev.length - 1];
+      if (ultimoAtual.valor === restanteUltimo) return prev;
+
+      return prev.map((item, idx) =>
+        idx === prev.length - 1 ? { ...item, valor: restanteUltimo } : item
+      );
     });
-  }, [total, dividirPagamento]);
-
-  const setDividirPagamento = useCallback((dividir: boolean) => {
-    setDividirPagamentoState(dividir);
-    if (dividir) {
-      const metade = Number((total / 2).toFixed(2));
-      const restante = Number((total - metade).toFixed(2));
-      setValorForma1(metade);
-      setValorForma2(restante);
-    }
   }, [total]);
 
-  const handleAlterarValorForma1 = useCallback((v: number) => {
-    setValorForma1(v);
-    setValorForma2(Number(Math.max(0, total - v).toFixed(2)));
+  const handleSelecionarQtdFormas = useCallback(
+    (qtd: 1 | 2 | 3) => {
+      const alvo = Math.min(MAX_FORMAS_PAGAMENTO, Math.max(1, qtd));
+      setPagamentosForm((prev) => {
+        if (prev.length === alvo) return prev;
+
+        if (alvo === 1) {
+          const primeira = prev[0] || { id: 'pg-1', forma: 'pix_bricia' as FormaPagamentoTipo, valor: total };
+          return [{ ...primeira, valor: Number(Math.max(0, total).toFixed(2)) }];
+        }
+
+        if (alvo < prev.length) {
+          const reduzido = prev.slice(0, alvo);
+          const somaAntes = reduzido
+            .slice(0, -1)
+            .reduce((acc, it) => acc + Math.max(0, Number(it.valor || 0)), 0);
+          if (somaAntes > total) {
+            const dist = distribuirTotalIgualmente(total, alvo);
+            return reduzido.map((it, idx) => ({ ...it, valor: dist[idx] }));
+          }
+          const restante = Number(Math.max(0, total - somaAntes).toFixed(2));
+          return reduzido.map((it, idx) =>
+            idx === alvo - 1 ? { ...it, valor: restante } : it
+          );
+        }
+
+        // Expandindo (1 -> 2, 1 -> 3 ou 2 -> 3)
+        const novaLista = [...prev];
+        while (novaLista.length < alvo) {
+          const usadas = novaLista.map((p) => p.forma);
+          novaLista.push({
+            id: `pg-${Date.now()}-${novaLista.length + 1}`,
+            forma: escolherProximaFormaLivre(usadas),
+            valor: 0,
+          });
+        }
+
+        const dist = distribuirTotalIgualmente(total, novaLista.length);
+        return novaLista.map((it, idx) => ({ ...it, valor: dist[idx] }));
+      });
+    },
+    [total]
+  );
+
+  const handleDistribuirPagamentosIgualmente = useCallback(() => {
+    setPagamentosForm((prev) => {
+      const dist = distribuirTotalIgualmente(total, prev.length);
+      return prev.map((it, idx) => ({ ...it, valor: dist[idx] }));
+    });
   }, [total]);
+
+  const handleRemoverFormaPagamento = useCallback(
+    (index: number) => {
+      setPagamentosForm((prev) => {
+        if (prev.length <= 1) return prev;
+        const restanteLista = prev.filter((_, idx) => idx !== index);
+        if (restanteLista.length === 1) {
+          return [{ ...restanteLista[0], valor: Number(Math.max(0, total).toFixed(2)) }];
+        }
+        const somaAntes = restanteLista
+          .slice(0, -1)
+          .reduce((acc, it) => acc + Math.max(0, Number(it.valor || 0)), 0);
+        if (somaAntes > total) {
+          const dist = distribuirTotalIgualmente(total, restanteLista.length);
+          return restanteLista.map((it, idx) => ({ ...it, valor: dist[idx] }));
+        }
+        const restante = Number(Math.max(0, total - somaAntes).toFixed(2));
+        return restanteLista.map((it, idx) =>
+          idx === restanteLista.length - 1 ? { ...it, valor: restante } : it
+        );
+      });
+    },
+    [total]
+  );
+
+  const handleAlterarFormaPagamento = useCallback((index: number, novaForma: FormaPagamentoTipo) => {
+    setPagamentosForm((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, forma: novaForma } : item))
+    );
+  }, []);
+
+  const handleAlterarValorPagamento = useCallback(
+    (index: number, novoValor: number) => {
+      const valorLimpo = isNaN(novoValor) ? 0 : Number(Math.max(0, novoValor).toFixed(2));
+      setPagamentosForm((prev) => {
+        const atualizado = prev.map((item, idx) =>
+          idx === index ? { ...item, valor: valorLimpo } : item
+        );
+
+        // Quando editar uma forma que não seja a última, ajusta automaticamente o saldo restante na última
+        if (prev.length > 1 && index < prev.length - 1) {
+          const somaAnteriores = atualizado
+            .slice(0, -1)
+            .reduce((acc, it) => acc + Math.max(0, Number(it.valor || 0)), 0);
+          const saldoUltimo = Number(Math.max(0, total - somaAnteriores).toFixed(2));
+          atualizado[atualizado.length - 1] = {
+            ...atualizado[atualizado.length - 1],
+            valor: saldoUltimo,
+          };
+        }
+
+        return atualizado;
+      });
+    },
+    [total]
+  );
+
+  const somaPagamentos = useMemo(() => {
+    if (pagamentosForm.length <= 1) return Number(Math.max(0, total).toFixed(2));
+    return Number(
+      pagamentosForm.reduce((acc, p) => acc + Math.max(0, Number(p.valor || 0)), 0).toFixed(2)
+    );
+  }, [pagamentosForm, total]);
+
+  const diferencaPagamento = useMemo(() => {
+    return Number((total - somaPagamentos).toFixed(2));
+  }, [total, somaPagamentos]);
+
+  const pagamentoFechado = Math.abs(diferencaPagamento) <= 0.05;
+
+  const temFormasDuplicadas = useMemo(() => {
+    const ativos =
+      pagamentosForm.length <= 1
+        ? pagamentosForm
+        : pagamentosForm.filter((p) => Number(p.valor || 0) > 0);
+    const setFormas = new Set(ativos.map((p) => p.forma));
+    return setFormas.size !== ativos.length;
+  }, [pagamentosForm]);
 
   // Carrega dados completos do cliente (dataNascimento e cupomAniversarioUsadoEm)
   useEffect(() => {
@@ -273,23 +440,39 @@ export function useCriarComandaViewController(dados: any) {
     setErroFinalizacao(null);
 
     try {
-      if (dividirPagamento) {
-        const soma = Number((Number(valorForma1) + Number(valorForma2)).toFixed(2));
+      const isDividido = pagamentosForm.length > 1;
+      if (isDividido && total > 0) {
+        const soma = Number(
+          pagamentosForm.reduce((acc, p) => acc + Math.max(0, Number(p.valor || 0)), 0).toFixed(2)
+        );
         if (Math.abs(soma - total) > 0.05) {
-          throw new Error(`A soma dos pagamentos (R$ ${soma.toFixed(2)}) deve ser igual ao total da comanda (R$ ${total.toFixed(2)}).`);
+          throw new Error(
+            `A soma dos pagamentos (R$ ${soma.toFixed(2)}) deve ser igual ao total da comanda (R$ ${total.toFixed(2)}).`
+          );
         }
       }
 
-      // Monta o payload de pagamentos (ignora pagamentos com valor 0 em divisão, mantendo ao menos o principal quando total > 0)
+      // Monta o payload de pagamentos (ignora parcelas com valor 0 em divisão, mantendo ao menos 1 válida quando total > 0)
       const pagamentos =
         total <= 0
           ? []
-          : dividirPagamento
-          ? [
-              { forma: formaPagamento1, valor: Number(valorForma1) },
-              { forma: formaPagamento2, valor: Number(valorForma2) },
-            ].filter((p) => p.valor > 0)
-          : [{ forma: formaPagamento1, valor: total }];
+          : isDividido
+          ? pagamentosForm
+              .map((p) => ({ forma: p.forma, valor: Number(Number(p.valor || 0).toFixed(2)) }))
+              .filter((p) => p.valor > 0)
+          : [{ forma: pagamentosForm[0]?.forma || 'pix_bricia', valor: total }];
+
+      if (total > 0 && pagamentos.length === 0) {
+        throw new Error('Informe um valor maior que zero em pelo menos uma forma de pagamento.');
+      }
+
+      // Garante que as formas de pagamento selecionadas na divisão sejam diferentes entre si
+      const formasUnicas = new Set(pagamentos.map((p) => p.forma));
+      if (formasUnicas.size !== pagamentos.length) {
+        throw new Error(
+          'Selecione formas de pagamento diferentes para cada parcela (há formas repetidas).'
+        );
+      }
 
       const agendamentoIdsAtivos = Array.from(
         new Set(
@@ -356,11 +539,7 @@ export function useCriarComandaViewController(dados: any) {
     dados,
     cliente,
     observacoes,
-    dividirPagamento,
-    formaPagamento1,
-    valorForma1,
-    formaPagamento2,
-    valorForma2,
+    pagamentosForm,
     total,
     subtotal,
     descontos,
@@ -414,17 +593,16 @@ export function useCriarComandaViewController(dados: any) {
     salvandoFinalizacao,
     erroFinalizacao,
     setErroFinalizacao,
-    dividirPagamento,
-    setDividirPagamento,
-    formaPagamento1,
-    setFormaPagamento1,
-    valorForma1,
-    setValorForma1,
-    handleAlterarValorForma1,
-    formaPagamento2,
-    setFormaPagamento2,
-    valorForma2,
-    setValorForma2,
+    pagamentosForm,
+    somaPagamentos,
+    diferencaPagamento,
+    pagamentoFechado,
+    temFormasDuplicadas,
+    handleSelecionarQtdFormas,
+    handleDistribuirPagamentosIgualmente,
+    handleRemoverFormaPagamento,
+    handleAlterarFormaPagamento,
+    handleAlterarValorPagamento,
     handleVoltar,
     handleFinalizar,
     descartarComandaEmEdicao,

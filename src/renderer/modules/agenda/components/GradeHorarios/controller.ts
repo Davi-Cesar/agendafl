@@ -4,13 +4,14 @@ import { useStatusCoresStore, STATUS_PADRAO } from '../../store/statusCores.stor
 import { useProfissionaisStore } from '@modules/profissionais';
 import { useCaixaStore } from '@modules/caixa';
 import { gerarSlots, calcGeometry } from '@shared/lib/utils';
+import { getDataHojeLocal } from '@shared/lib/formatters';
 import { useThemeStore } from '@shared/lib/theme.store';
 import type { Agendamento, Profissional } from '../../schemas/agendamento.schema';
 
 const GRADE_INICIO = '07:00';
-const GRADE_FIM = '19:00';
+const GRADE_FIM = '20:30';
 const SLOT_MIN = 30;
-const SLOT_HEIGHT = 66;
+const SLOT_HEIGHT = 34;
 const CLOCK_COL_WIDTH = 48;
 const MIN_COL_WIDTH = 56;
 
@@ -35,6 +36,114 @@ function parseMinsToTime(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+export interface AgendamentoComLayout {
+  apt: Agendamento;
+  colIndex: number;
+  totalCols: number;
+  proxInicioNaSubColunaMin?: number;
+}
+
+/**
+ * Calcula colunas lado a lado para agendamentos sobrepostos (encaixes) de um mesmo profissional.
+ * Agrupa intervalos que se sobrepõem (direta ou transitivamente) e aloca cada card em uma sub-coluna,
+ * preservando também o próximo agendamento da mesma sub-coluna para evitar colisão vertical.
+ */
+function calcularLayoutSobreposicao(apts: Agendamento[]): AgendamentoComLayout[] {
+  if (apts.length === 0) return [];
+
+  const itens = apts
+    .map((apt) => {
+      const ini = parseTimeToMins(apt.horarioInicio);
+      const fimRaw = parseTimeToMins(apt.horarioFim);
+      const fim = fimRaw > ini ? fimRaw : ini + 30;
+      return { apt, ini, fim };
+    })
+    .sort((a, b) => a.ini - b.ini || b.fim - a.fim || a.apt.id.localeCompare(b.apt.id));
+
+  // 1. Particiona em clusters de sobreposição
+  const clusters: Array<typeof itens> = [];
+  let clusterAtual: typeof itens = [];
+  let maxFimCluster = -1;
+
+  for (const item of itens) {
+    if (clusterAtual.length === 0) {
+      clusterAtual.push(item);
+      maxFimCluster = item.fim;
+    } else if (item.ini < maxFimCluster) {
+      clusterAtual.push(item);
+      if (item.fim > maxFimCluster) maxFimCluster = item.fim;
+    } else {
+      clusters.push(clusterAtual);
+      clusterAtual = [item];
+      maxFimCluster = item.fim;
+    }
+  }
+  if (clusterAtual.length > 0) {
+    clusters.push(clusterAtual);
+  }
+
+  // 2. Aloca sub-colunas em cada cluster
+  const resultado: Array<{
+    apt: Agendamento;
+    ini: number;
+    fim: number;
+    colIndex: number;
+    totalCols: number;
+  }> = [];
+
+  for (const cluster of clusters) {
+    const colEnds: number[] = [];
+    const alocados: Array<{ item: (typeof itens)[number]; colIndex: number }> = [];
+
+    for (const item of cluster) {
+      let chosenCol = colEnds.findIndex((endMin) => endMin <= item.ini);
+      if (chosenCol === -1) {
+        chosenCol = colEnds.length;
+        colEnds.push(item.fim);
+      } else {
+        colEnds[chosenCol] = item.fim;
+      }
+      alocados.push({ item, colIndex: chosenCol });
+    }
+
+    const totalCols = Math.max(1, colEnds.length);
+    for (const { item, colIndex } of alocados) {
+      resultado.push({
+        apt: item.apt,
+        ini: item.ini,
+        fim: item.fim,
+        colIndex,
+        totalCols,
+      });
+    }
+  }
+
+  // 3. Calcula o próximo agendamento abaixo na mesma sub-coluna (ou ocupando mesma faixa horizontal)
+  return resultado.map((cur) => {
+    const curLeft = cur.colIndex / cur.totalCols;
+    const curRight = (cur.colIndex + 1) / cur.totalCols;
+
+    const proxInicioNaSubColunaMin = resultado
+      .filter((other) => {
+        if (other.apt.id === cur.apt.id) return false;
+        if (other.ini < cur.fim) return false;
+        const otherLeft = other.colIndex / other.totalCols;
+        const otherRight = (other.colIndex + 1) / other.totalCols;
+        // Só considera se houver interseção horizontal entre as sub-colunas
+        return otherLeft < curRight - 0.001 && otherRight > curLeft + 0.001;
+      })
+      .map((other) => other.ini)
+      .sort((a, b) => a - b)[0];
+
+    return {
+      apt: cur.apt,
+      colIndex: cur.colIndex,
+      totalCols: cur.totalCols,
+      proxInicioNaSubColunaMin,
+    };
+  });
+}
+
 export function useGradeHorariosController() {
   const profissionais = useAgendaStore((s) => s.profissionais);
   const agendamentos = useAgendaStore((s) => s.agendamentos);
@@ -48,6 +157,7 @@ export function useGradeHorariosController() {
   const statusList = useStatusCoresStore((s) => s.statusList);
   const theme = useThemeStore((s) => s.theme);
   const isLightTheme = theme === 'light';
+  const isDataPassada = dataSelecionada < getDataHojeLocal();
   const movingCardRef = useRef<HTMLDivElement | null>(null);
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -197,7 +307,7 @@ export function useGradeHorariosController() {
 
   const handleSlotClick = useCallback(
     (profissionalId: string, horario: string, disponivel: boolean) => {
-      if (!disponivel) return; // Não abre se não tiver atendimento disponível neste horário
+      if (!disponivel || isDataPassada) return; // Não abre se não tiver atendimento disponível ou se a data já passou
       const caixaAtivo = useCaixaStore.getState().caixaAtivo;
       if (!caixaAtivo) {
         abrirAlertaCaixaFechado();
@@ -224,7 +334,7 @@ export function useGradeHorariosController() {
 
       abrirModalNovo({ profissionalId, horario: horarioSugerido });
     },
-    [agendamentos, abrirModalNovo, abrirAlertaCaixaFechado]
+    [isDataPassada, agendamentos, abrirModalNovo, abrirAlertaCaixaFechado]
   );
 
   const handleCardClick = useCallback(
@@ -282,6 +392,13 @@ export function useGradeHorariosController() {
     [agendamentos]
   );
 
+  const getAgendamentosComLayoutDoProf = useCallback(
+    (profId: string): AgendamentoComLayout[] => {
+      return calcularLayoutSobreposicao(agendamentos.filter((a) => a.profissionalId === profId));
+    },
+    [agendamentos]
+  );
+
   const [confirmModalData, setConfirmModalData] = useState<{
     profId: string;
     profNome: string;
@@ -290,6 +407,7 @@ export function useGradeHorariosController() {
 
   const handleDisabledSlotClick = useCallback(
     (prof: Profissional, slotStr: string) => {
+      if (isDataPassada) return;
       const caixaAtivo = useCaixaStore.getState().caixaAtivo;
       if (!caixaAtivo) {
         abrirAlertaCaixaFechado();
@@ -301,7 +419,7 @@ export function useGradeHorariosController() {
         horario: slotStr,
       });
     },
-    [abrirAlertaCaixaFechado]
+    [isDataPassada, abrirAlertaCaixaFechado]
   );
 
   const handleCancelarConfirmacao = useCallback(() => {
@@ -408,8 +526,10 @@ export function useGradeHorariosController() {
     handleCardClick,
     handleAbrirComandaDireta,
     getAgendamentosDoProf,
+    getAgendamentosComLayoutDoProf,
     getStatusConfig,
     isLightTheme,
+    isDataPassada,
     getStatusTextColor,
     calcGeometry: (inicio: string, fim: string) => calcGeometry(inicio, fim, GRADE_INICIO, SLOT_MIN, SLOT_HEIGHT),
   };

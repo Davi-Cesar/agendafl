@@ -446,103 +446,153 @@ export function CriarComandaView({ dados }: CriarComandaViewProps) {
               </div>
             </div>
 
-            {/* Seção Forma de Pagamento */}
+            {/* Seção Forma de Pagamento (1, 2 ou 3 formas diferentes) */}
             <div className="border-t border-[#38342b] pt-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="block font-mono text-[10px] text-[#99907b] uppercase tracking-wider">
                   FORMA DE PAGAMENTO
                 </span>
-                <button
-                  type="button"
-                  className={`text-[11px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
-                    controller.dividirPagamento
-                      ? 'bg-[#e9c340]/20 text-[#e9c340] border-[#e9c340]/50 font-bold'
-                      : 'bg-[#110e06] text-[#99907b] border-[#38342b] hover:text-[#eae2d3]'
-                  }`}
-                  onClick={() => controller.setDividirPagamento(!controller.dividirPagamento)}
-                >
-                  {controller.dividirPagamento ? '✓ Dividir em 2 Formas' : '+ Dividir Pagamento'}
-                </button>
-              </div>
 
-              {/* Seção 1ª Forma de Pagamento */}
-              <div className="space-y-2">
-                {controller.dividirPagamento && (
-                  <span className="block font-mono text-[10px] text-[#e9c340]">1ª FORMA DE PAGAMENTO:</span>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  {FORMAS_PAGAMENTO_OPTIONS.map((opt) => {
-                    const ativo = controller.formaPagamento1 === opt.id;
+                <div className="inline-flex items-center bg-[#110e06] border border-[#38342b] rounded-md p-0.5">
+                  {([1, 2, 3] as const).map((qtd) => {
+                    const ativo = controller.pagamentosForm.length === qtd;
                     return (
                       <button
-                        key={opt.id}
+                        key={qtd}
                         type="button"
-                        className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                        onClick={() => controller.handleSelecionarQtdFormas(qtd)}
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] transition-all cursor-pointer ${
                           ativo
-                            ? 'bg-[#2d2a20] border-[#e9c340] text-[#e9c340] font-bold shadow-md'
-                            : 'bg-[#110e06] border-[#38342b] text-[#99907b] hover:border-[#99907b] hover:text-[#eae2d3]'
+                            ? 'bg-[#e9c340] text-[#3c2f00] font-bold shadow-xs'
+                            : 'text-[#99907b] hover:text-[#eae2d3]'
                         }`}
-                        onClick={() => controller.setFormaPagamento1(opt.id)}
+                        title={`Dividir pagamento em ${qtd} ${qtd === 1 ? 'forma' : 'formas diferentes'}`}
                       >
-                        <span className="font-mono text-[11px] uppercase tracking-wider">{opt.label}</span>
+                        {qtd} {qtd === 1 ? 'Forma' : 'Formas'}
                       </button>
                     );
                   })}
                 </div>
-
-                {controller.dividirPagamento && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="font-mono text-xs text-[#99907b] shrink-0">Valor 1ª Forma: R$</span>
-                    <NumberInput
-                      min={0}
-                      max={controller.total}
-                      step={5}
-                      value={controller.valorForma1}
-                      onChange={(val) => controller.handleAlterarValorForma1(val)}
-                      className="flex-1 h-8"
-                      inputClassName="py-1 text-xs"
-                      placeholder="0,00"
-                    />
-                  </div>
-                )}
               </div>
 
-              {/* Seção 2ª Forma de Pagamento (se divisão ativa) */}
-              {controller.dividirPagamento && (
-                <div className="space-y-2 pt-3 border-t border-[#38342b]/60">
-                  <span className="block font-mono text-[10px] text-[#e9c340]">2ª FORMA DE PAGAMENTO:</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {FORMAS_PAGAMENTO_OPTIONS.map((opt) => {
-                      const ativo = controller.formaPagamento2 === opt.id;
-                      return (
-                        <button
-                          key={`2nd-${opt.id}`}
-                          type="button"
-                          className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
-                            ativo
-                              ? 'bg-[#2d2a20] border-[#e9c340] text-[#e9c340] font-bold shadow-md'
-                              : 'bg-[#110e06] border-[#38342b] text-[#99907b] hover:border-[#99907b] hover:text-[#eae2d3]'
-                          }`}
-                          onClick={() => controller.setFormaPagamento2(opt.id)}
-                        >
-                          <span className="font-mono text-[11px] uppercase tracking-wider">{opt.label}</span>
-                        </button>
-                      );
-                    })}
+              {/* Blocos dinâmicos de 1 até 3 Formas de Pagamento */}
+              <div className="space-y-3">
+                {controller.pagamentosForm.map((pg, idx) => {
+                  const isDividido = controller.pagamentosForm.length > 1;
+                  const outrasFormasUsadas = controller.pagamentosForm
+                    .filter((_, oIdx) => oIdx !== idx)
+                    .map((p) => p.forma);
+
+                  return (
+                    <div
+                      key={pg.id}
+                      className={`space-y-2 ${idx > 0 ? 'pt-3 border-t border-[#38342b]/60' : ''}`}
+                    >
+                      {isDividido && (
+                        <div className="flex items-center justify-between">
+                          <span className="block font-mono text-[10px] text-[#e9c340] font-semibold">
+                            {idx + 1}ª FORMA DE PAGAMENTO:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => controller.handleRemoverFormaPagamento(idx)}
+                            className="text-[10px] font-mono text-[#ffb4ab] hover:text-[#93000a] transition-colors cursor-pointer"
+                            title={`Remover ${idx + 1}ª forma de pagamento`}
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {FORMAS_PAGAMENTO_OPTIONS.map((opt) => {
+                          const ativo = pg.forma === opt.id;
+                          const usadaEmOutra = isDividido && outrasFormasUsadas.includes(opt.id);
+
+                          return (
+                            <button
+                              key={`${pg.id}-${opt.id}`}
+                              type="button"
+                              className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                ativo
+                                  ? usadaEmOutra
+                                    ? 'bg-[#93000a]/25 border-[#ffb4ab] text-[#ffb4ab] font-bold shadow-md'
+                                    : 'bg-[#2d2a20] border-[#e9c340] text-[#e9c340] font-bold shadow-md'
+                                  : usadaEmOutra
+                                  ? 'bg-[#110e06]/60 border-[#38342b]/60 text-[#99907b]/50 hover:border-[#99907b] hover:text-[#d0c6af]'
+                                  : 'bg-[#110e06] border-[#38342b] text-[#99907b] hover:border-[#99907b] hover:text-[#eae2d3]'
+                              }`}
+                              onClick={() => controller.handleAlterarFormaPagamento(idx, opt.id)}
+                              title={
+                                usadaEmOutra
+                                  ? 'Esta forma já foi selecionada em outra parcela'
+                                  : opt.label
+                              }
+                            >
+                              <span className="font-mono text-[11px] uppercase tracking-wider">
+                                {opt.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {isDividido && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <span className="font-mono text-xs text-[#99907b] shrink-0">
+                            Valor {idx + 1}ª Forma: R$
+                          </span>
+                          <NumberInput
+                            min={0}
+                            max={controller.total}
+                            step={5}
+                            value={pg.valor}
+                            onChange={(val) => controller.handleAlterarValorPagamento(idx, val)}
+                            className="flex-1 h-8"
+                            inputClassName="py-1 text-xs"
+                            placeholder="0,00"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Resumo de conferência da divisão (quando houver 2 ou 3 formas) */}
+              {controller.pagamentosForm.length > 1 && (
+                <div className="bg-[#110e06] border border-[#38342b] rounded-lg p-3 space-y-2 text-[11px] font-mono">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#99907b]">
+                      Soma: <strong className="text-[#eae2d3]">{formatCurrency(controller.somaPagamentos)}</strong>
+                    </span>
+                    {controller.pagamentoFechado ? (
+                      <span className="text-[#10b981] font-bold">✓ Valor fechado</span>
+                    ) : controller.diferencaPagamento > 0 ? (
+                      <span className="text-[#e9c340] font-bold">
+                        Faltam {formatCurrency(controller.diferencaPagamento)}
+                      </span>
+                    ) : (
+                      <span className="text-[#ffb4ab] font-bold">
+                        Excedeu {formatCurrency(Math.abs(controller.diferencaPagamento))}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="font-mono text-xs text-[#99907b] shrink-0">Valor 2ª Forma: R$</span>
-                    <NumberInput
-                      min={0}
-                      max={controller.total}
-                      step={5}
-                      value={controller.valorForma2}
-                      onChange={(val) => controller.setValorForma2(val)}
-                      className="flex-1 h-8"
-                      inputClassName="py-1 text-xs"
-                      placeholder="0,00"
-                    />
+                  {controller.temFormasDuplicadas && (
+                    <div className="text-[#ffb4ab] text-[10px]">
+                      ⚠ Escolha formas de pagamento diferentes para cada parcela.
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={controller.handleDistribuirPagamentosIgualmente}
+                      className="text-[10px] text-[#e9c340] hover:underline cursor-pointer"
+                    >
+                      Distribuir igualmente
+                    </button>
                   </div>
                 </div>
               )}

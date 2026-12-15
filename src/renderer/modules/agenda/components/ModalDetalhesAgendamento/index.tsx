@@ -154,6 +154,17 @@ export function ModalDetalhesAgendamento() {
               </div>
             </div>
 
+            {controller.encaixesNoHorarioEdit.length > 0 && (
+              <div className="bg-[#e9c340]/10 border border-[#e9c340]/40 rounded-md px-3 py-2 text-xs text-[#eae2d3]">
+                <strong className="text-[#e9c340] font-semibold">Encaixe no mesmo horário:</strong>{' '}
+                Já existe agendamento de{' '}
+                <span className="font-semibold text-[#e9c340]">
+                  {controller.encaixesNoHorarioEdit.map((a) => `${a.clienteNome} (${a.horarioInicio})`).join(', ')}
+                </span>{' '}
+                neste horário. Os agendamentos ficarão lado a lado na grade.
+              </div>
+            )}
+
             {controller.isHorarioExcecaoEdit && (
               <div className="bg-[#e9c340]/10 border border-[#e9c340]/40 rounded-md px-3 py-2 text-xs text-[#eae2d3]">
                 <strong className="text-[#e9c340] font-semibold">Exceção nesse horário:</strong> O profissional selecionado não atende normalmente às{' '}
@@ -290,7 +301,18 @@ export function ModalDetalhesAgendamento() {
                 Cancelar
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                {controller.podeEncaixar && (
+                  <button
+                    type="button"
+                    className="bg-[#e9c340]/15 hover:bg-[#e9c340]/25 border border-[#e9c340]/50 text-[#e9c340] px-3 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer"
+                    onClick={controller.handleEncaixarNesteHorario}
+                    title="Agendar outra cliente como encaixe neste mesmo horário e profissional"
+                  >
+                    + Encaixe
+                  </button>
+                )}
+
                 {controller.podeEditar && (
                   <button
                     type="button"
