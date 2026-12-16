@@ -96,7 +96,7 @@ export function AgendaView() {
             {/* Badge de Status do Caixa em Tempo Real */}
             {controller.isCaixaAberto ? (
               <div className="flex items-center gap-2 bg-[#10b981]/10 border border-[#10b981]/30 px-3.5 py-1.5 rounded-full text-xs font-mono text-[#10b981] font-semibold">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] animate-pulse" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#10b981]" />
                 <span>Caixa Aberto</span>
               </div>
             ) : (
@@ -220,7 +220,7 @@ export function AgendaView() {
 
       {/* Modal Alerta Caixa Fechado */}
       {controller.modalAlertaCaixaFechadoAberto && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
           <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-md shadow-2xl p-6 font-inter text-[#eae2d3] relative animate-in fade-in zoom-in duration-150 text-center">
             <div className="w-14 h-14 rounded-full bg-[#2d2a20] border border-[#e9c340]/40 flex items-center justify-center text-[#e9c340] mx-auto mb-4">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

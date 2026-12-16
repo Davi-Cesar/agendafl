@@ -13,7 +13,7 @@ export function ModalDetalhesAgendamento() {
   const isEmAtendimento = apt.status === 'em_atendimento';
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-md shadow-2xl p-6 font-inter text-[#eae2d3] relative overflow-hidden animate-in fade-in zoom-in duration-150">
         <ModalProgressBar
           ativo={controller.salvandoEdicao}
@@ -40,6 +40,11 @@ export function ModalDetalhesAgendamento() {
               />
               {stAtual.label}
             </span>
+            {apt.isRetorno && (
+              <span className="bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/40 font-mono text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase">
+                Retorno • R$ 0,00
+              </span>
+            )}
             {apt.comandaNumero && (
               <span className="bg-[#10b981]/20 text-[#10b981] border border-[#10b981]/40 font-mono text-[11px] px-2.5 py-0.5 rounded-full font-bold">
                 Comanda {apt.comandaNumero}
@@ -172,6 +177,29 @@ export function ModalDetalhesAgendamento() {
               </div>
             )}
 
+            <label
+              className={`flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-all select-none ${
+                controller.isRetornoEdit
+                  ? 'bg-[#38bdf8]/10 border-[#38bdf8]/50'
+                  : 'bg-[#110e06] border-[#38342b] hover:border-[#99907b]'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={controller.isRetornoEdit}
+                onChange={(e) => controller.setIsRetornoEdit(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#38bdf8] cursor-pointer shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="font-sora font-semibold text-xs text-[#eae2d3] block">
+                  Atendimento de Retorno (não cobrado — R$ 0,00)
+                </span>
+                <span className="text-[10px] text-[#99907b]">
+                  Não gera cobrança nem comissão no caixa.
+                </span>
+              </div>
+            </label>
+
             <div>
               <label className="block text-xs font-mono text-[#99907b] mb-1">
                 OBSERVAÇÕES (OPCIONAL)
@@ -207,7 +235,14 @@ export function ModalDetalhesAgendamento() {
             <div className="space-y-4">
               <div className="bg-[#110e06] border border-[#38342b] rounded-md p-4">
                 <div className="font-sora font-bold text-base text-[#e9c340] mb-1">{apt.clienteNome}</div>
-                <div className="font-inter text-xs text-[#d0c6af]">{apt.servico}</div>
+                <div className="font-inter text-xs text-[#d0c6af] flex items-center justify-between gap-2 flex-wrap">
+                  <span>{apt.servico}</span>
+                  {apt.isRetorno && (
+                    <span className="font-mono text-[10px] font-semibold text-[#38bdf8]">
+                      Sem cobrança (R$ 0,00)
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -302,6 +337,15 @@ export function ModalDetalhesAgendamento() {
               </button>
 
               <div className="flex items-center gap-2 flex-wrap justify-end">
+                <button
+                  type="button"
+                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/45 text-[#38bdf8] px-3 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer"
+                  onClick={controller.handleAgendarRetorno}
+                  title="Agendar retorno sem cobrança (R$ 0,00) para esta cliente"
+                >
+                  Agendar Retorno
+                </button>
+
                 {controller.podeEncaixar && (
                   <button
                     type="button"

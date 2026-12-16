@@ -29,6 +29,7 @@ export function useModalNovoAgendamentoController() {
   const [profissionalId, setProfissionalId] = useState('');
   const [data, setData] = useState(dataSelecionada);
   const [horarioInicio, setHorarioInicio] = useState('09:00');
+  const [isRetorno, setIsRetorno] = useState(false);
   const [observacoes, setObservacoes] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [servicosList, setServicosList] = useState<ServicoItem[]>([]);
@@ -82,11 +83,12 @@ export function useModalNovoAgendamentoController() {
   useEffect(() => {
     if (aberto) {
       const profInicial = prefill?.profissionalId || (profissionais[0]?.id ?? '');
-      setClienteNomeState('');
-      setClienteIdSelecionado(undefined);
+      setClienteNomeState(prefill?.clienteNome || '');
+      setClienteIdSelecionado(prefill?.clienteId || undefined);
       setClientesList([]);
-      setServico('');
+      setServico(prefill?.servico || '');
       setServicosList([]);
+      setIsRetorno(Boolean(prefill?.isRetorno));
       setObservacoes('');
       setErro(null);
       const hoje = getDataHojeLocal();
@@ -96,7 +98,7 @@ export function useModalNovoAgendamentoController() {
       setData(dataInicial < hoje ? hoje : dataInicial);
 
       // Carrega apenas serviços vinculados ao profissional selecionado
-      carregarServicosDoProfissional(profInicial);
+      carregarServicosDoProfissional(profInicial, prefill?.servico);
     }
   }, [aberto, prefill, profissionais, dataSelecionada, carregarServicosDoProfissional]);
 
@@ -228,6 +230,7 @@ export function useModalNovoAgendamentoController() {
         data,
         horarioInicio,
         horarioFim,
+        isRetorno,
         observacoes,
       };
 
@@ -242,7 +245,7 @@ export function useModalNovoAgendamentoController() {
         }
       }
     },
-    [clienteIdSelecionado, clienteNome, servico, profissionalId, data, horarioInicio, observacoes, servicosList, criarAgendamento]
+    [clienteIdSelecionado, clienteNome, servico, profissionalId, data, horarioInicio, isRetorno, observacoes, servicosList, criarAgendamento]
   );
 
   return {
@@ -265,6 +268,8 @@ export function useModalNovoAgendamentoController() {
     setHorarioInicio,
     isHorarioExcecao,
     encaixesNoHorario,
+    isRetorno,
+    setIsRetorno,
     observacoes,
     setObservacoes,
     erro,

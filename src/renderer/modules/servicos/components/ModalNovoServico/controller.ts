@@ -39,7 +39,7 @@ export function useModalNovoServicoController() {
         setDescricao(servicoParaEditar.descricao || '');
         setCategoriaId(servicoParaEditar.categoriaId || '');
         setBuscaCategoria(servicoParaEditar.categoriaNome || '');
-        setPreco(servicoParaEditar.precoPadrao ? String(servicoParaEditar.precoPadrao) : '');
+        setPreco(servicoParaEditar.precoPadrao != null ? String(servicoParaEditar.precoPadrao) : '');
         setDuracao(servicoParaEditar.duracaoMinutos || 30);
         
         // Mapear profissionais vinculados existentes

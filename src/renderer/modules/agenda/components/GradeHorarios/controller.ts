@@ -11,7 +11,7 @@ import type { Agendamento, Profissional } from '../../schemas/agendamento.schema
 const GRADE_INICIO = '07:00';
 const GRADE_FIM = '20:30';
 const SLOT_MIN = 30;
-const SLOT_HEIGHT = 34;
+const SLOT_HEIGHT = 44;
 const CLOCK_COL_WIDTH = 48;
 const MIN_COL_WIDTH = 56;
 
@@ -246,63 +246,121 @@ export function useGradeHorariosController() {
     setDropIndicatorSide(null);
   }, []);
 
-  const getDisponibilidadeProfissionalNoSlot = useCallback(
-    (profId: string, slotStr: string) => {
-      const partes = dataSelecionada.split('-');
-      const diaSemana = partes.length === 3 ? new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2])).getDay() : 1;
+  const disponibilidadePorProfSlot = useMemo(() => {
+    const partes = dataSelecionada.split('-');
+    const diaSemana =
+      partes.length === 3
+        ? new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2])).getDay()
+        : 1;
 
+    const mapa = new Map<
+      string,
+      Record<
+        string,
+        {
+          disponivel: boolean;
+          atendePadrao: boolean;
+          isExcecao: boolean;
+          isAtendimentoExtra: boolean;
+          isBloqueado: boolean;
+          motivoExcecao: string;
+        }
+      >
+    >();
+
+    for (const prof of profFiltrados) {
+      const profId = prof.id;
       const profHorarios = horariosMap[profId] || [];
       const profExcecoes = excecoesMap[profId] || [];
-
       const hDia = profHorarios.find((h: any) => h.diaSemana === diaSemana);
-      const isDiaAtivo = hDia ? Boolean(hDia.ativo) : (diaSemana !== 0);
+      const isDiaAtivo = hDia ? Boolean(hDia.ativo) : diaSemana !== 0;
 
-      const slotMin = parseTimeToMins(slotStr);
+      const mInicio = parseTimeToMins(hDia?.manhaInicio || '08:00');
+      const mFim = parseTimeToMins(hDia?.manhaFim || '11:00');
+      const tInicio = parseTimeToMins(hDia?.tardeInicio || '13:30');
+      const tFim = parseTimeToMins(hDia?.tardeFim || '17:00');
 
-      let disponivel = false;
-      let atendePadrao = false;
-      let isAtendimentoExtra = false;
-      let isBloqueado = false;
-      let motivoExcecao = '';
+      const excecoesData = profExcecoes
+        .filter((e: any) => e.data === dataSelecionada)
+        .map((exc: any) => ({
+          incM: parseTimeToMins(exc.inicio),
+          fimM: parseTimeToMins(exc.fim),
+          tipo: exc.tipo,
+          motivo: exc.motivo,
+        }));
 
-      // 1. Jornada Padrão se o dia for ativo
-      if (isDiaAtivo) {
-        const mInicio = parseTimeToMins(hDia?.manhaInicio || '08:00');
-        const mFim = parseTimeToMins(hDia?.manhaFim || '11:00');
-        const tInicio = parseTimeToMins(hDia?.tardeInicio || '13:30');
-        const tFim = parseTimeToMins(hDia?.tardeFim || '17:00');
-
-        if ((slotMin >= mInicio && slotMin < mFim) || (slotMin >= tInicio && slotMin < tFim)) {
-          disponivel = true;
-          atendePadrao = true;
+      const slotsProf: Record<
+        string,
+        {
+          disponivel: boolean;
+          atendePadrao: boolean;
+          isExcecao: boolean;
+          isAtendimentoExtra: boolean;
+          isBloqueado: boolean;
+          motivoExcecao: string;
         }
-      }
+      > = {};
 
-      // 2. Sobrescrever com exceções para esta DATA exata (YYYY-MM-DD)
-      const excecoesData = profExcecoes.filter((e: any) => e.data === dataSelecionada);
+      for (const slotStr of slots) {
+        const slotMin = parseTimeToMins(slotStr);
+        let disponivel = false;
+        let atendePadrao = false;
+        let isAtendimentoExtra = false;
+        let isBloqueado = false;
+        let motivoExcecao = '';
 
-      excecoesData.forEach((exc: any) => {
-        const incM = parseTimeToMins(exc.inicio);
-        const fimM = parseTimeToMins(exc.fim);
-
-        if (slotMin >= incM && slotMin < fimM) {
-          if (exc.tipo === 'atendimento_extra') {
+        if (isDiaAtivo) {
+          if ((slotMin >= mInicio && slotMin < mFim) || (slotMin >= tInicio && slotMin < tFim)) {
             disponivel = true;
-            isAtendimentoExtra = true;
-            motivoExcecao = exc.motivo || 'Atendimento Extra';
-          } else if (exc.tipo === 'indisponibilidade' || exc.tipo === 'bloqueio') {
-            disponivel = false;
-            isBloqueado = true;
-            motivoExcecao = exc.motivo || 'Indisponível (Exceção)';
+            atendePadrao = true;
           }
         }
-      });
 
-      const isExcecao = !atendePadrao || isAtendimentoExtra || isBloqueado;
+        for (const exc of excecoesData) {
+          if (slotMin >= exc.incM && slotMin < exc.fimM) {
+            if (exc.tipo === 'atendimento_extra') {
+              disponivel = true;
+              isAtendimentoExtra = true;
+              motivoExcecao = exc.motivo || 'Atendimento Extra';
+            } else if (exc.tipo === 'indisponibilidade' || exc.tipo === 'bloqueio') {
+              disponivel = false;
+              isBloqueado = true;
+              motivoExcecao = exc.motivo || 'Indisponível (Exceção)';
+            }
+          }
+        }
 
-      return { disponivel, atendePadrao, isExcecao, isAtendimentoExtra, isBloqueado, motivoExcecao };
+        const isExcecao = !atendePadrao || isAtendimentoExtra || isBloqueado;
+        slotsProf[slotStr] = {
+          disponivel,
+          atendePadrao,
+          isExcecao,
+          isAtendimentoExtra,
+          isBloqueado,
+          motivoExcecao,
+        };
+      }
+
+      mapa.set(profId, slotsProf);
+    }
+
+    return mapa;
+  }, [profFiltrados, slots, dataSelecionada, horariosMap, excecoesMap]);
+
+  const getDisponibilidadeProfissionalNoSlot = useCallback(
+    (profId: string, slotStr: string) => {
+      const cached = disponibilidadePorProfSlot.get(profId)?.[slotStr];
+      if (cached) return cached;
+      return {
+        disponivel: false,
+        atendePadrao: false,
+        isExcecao: true,
+        isAtendimentoExtra: false,
+        isBloqueado: false,
+        motivoExcecao: '',
+      };
     },
-    [dataSelecionada, horariosMap, excecoesMap]
+    [disponibilidadePorProfSlot]
   );
 
   const handleSlotClick = useCallback(
@@ -364,18 +422,18 @@ export function useGradeHorariosController() {
           comandaId: apt.comandaId,
           comandaNumero: apt.comandaNumero || '#0001',
           comandaStatus: apt.comandaStatus || 'finalizada',
-          valorTotal: apt.valor || 0,
-          subtotal: apt.valor || 0,
+          valorTotal: apt.isRetorno ? 0 : (apt.valor || 0),
+          subtotal: apt.isRetorno ? 0 : (apt.valor || 0),
           desconto: 0,
           itens: [
             {
               id: `item-${apt.id}`,
               servicoId: apt.servicoId,
-              descricao: apt.servico,
+              descricao: apt.isRetorno ? `${apt.servico} (Retorno)` : apt.servico,
               profissionalId: apt.profissionalId,
               profissional: profissional?.nome || 'Profissional',
               quantidade: 1,
-              valorUnitario: apt.valor || 0,
+              valorUnitario: apt.isRetorno ? 0 : (apt.valor || 0),
               desconto: null,
             },
           ],
@@ -384,6 +442,21 @@ export function useGradeHorariosController() {
     },
     [profissionais, setComandaAtivaView]
   );
+
+  const layoutPorProfissional = useMemo(() => {
+    const porProf = new Map<string, Agendamento[]>();
+    for (const apt of agendamentos) {
+      const lista = porProf.get(apt.profissionalId);
+      if (lista) lista.push(apt);
+      else porProf.set(apt.profissionalId, [apt]);
+    }
+
+    const layoutMapa = new Map<string, AgendamentoComLayout[]>();
+    porProf.forEach((lista, profId) => {
+      layoutMapa.set(profId, calcularLayoutSobreposicao(lista));
+    });
+    return layoutMapa;
+  }, [agendamentos]);
 
   const getAgendamentosDoProf = useCallback(
     (profId: string) => {
@@ -394,9 +467,9 @@ export function useGradeHorariosController() {
 
   const getAgendamentosComLayoutDoProf = useCallback(
     (profId: string): AgendamentoComLayout[] => {
-      return calcularLayoutSobreposicao(agendamentos.filter((a) => a.profissionalId === profId));
+      return layoutPorProfissional.get(profId) || [];
     },
-    [agendamentos]
+    [layoutPorProfissional]
   );
 
   const [confirmModalData, setConfirmModalData] = useState<{

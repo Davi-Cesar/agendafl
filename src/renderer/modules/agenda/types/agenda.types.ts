@@ -16,6 +16,16 @@ export interface MovimentoAgendamentoAnimacao {
   timestamp: number;
 }
 
+export interface ModalNovoPrefill {
+  profissionalId?: string;
+  horario?: string;
+  data?: string;
+  clienteId?: string;
+  clienteNome?: string;
+  servico?: string;
+  isRetorno?: boolean;
+}
+
 export interface AgendaStoreState {
   agendamentos: Agendamento[];
   profissionais: Profissional[];
@@ -26,7 +36,7 @@ export interface AgendaStoreState {
   carregando: boolean;
   erro: string | null;
   modalNovoAberto: boolean;
-  modalNovoPrefill: { profissionalId?: string; horario?: string; data?: string } | null;
+  modalNovoPrefill: ModalNovoPrefill | null;
   agendamentoSelecionado: Agendamento | null;
   movimentoAnimacao: MovimentoAgendamentoAnimacao | null;
   comandaAtivaView: {
@@ -48,7 +58,7 @@ export interface AgendaStoreActions {
   atualizarAgendamento: (input: AtualizarAgendamentoInput) => Promise<void>;
   atualizarStatusAgendamento: (id: string, novoStatus: Agendamento['status']) => Promise<void>;
   cancelarAgendamento: (id: string) => Promise<void>;
-  abrirModalNovo: (prefill?: { profissionalId?: string; horario?: string; data?: string }) => void;
+  abrirModalNovo: (prefill?: ModalNovoPrefill) => void;
   fecharModalNovo: () => void;
   abrirAlertaCaixaFechado: () => void;
   fecharAlertaCaixaFechado: () => void;

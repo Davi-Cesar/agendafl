@@ -240,6 +240,11 @@ export function DetalhesComandaView({ dados }: DetalhesComandaViewProps) {
                     </div>
                   );
                 })
+              ) : Number(dadosComanda?.valorTotal ?? dadosComanda?.valor ?? 0) <= 0 ? (
+                <div className="flex items-center justify-between bg-[#110e06] border border-[#38bdf8]/40 rounded px-3 py-2 text-xs font-mono">
+                  <span className="text-[#38bdf8] font-bold">✓ RETORNO / SEM COBRANÇA</span>
+                  <span className="text-[#eae2d3]">{formatCurrency(0)}</span>
+                </div>
               ) : (
                 <div className="flex items-center justify-between bg-[#110e06] border border-[#10b981]/40 rounded px-3 py-2 text-xs font-mono">
                   <span className="text-[#10b981] font-bold">✓ REGISTRADO NO CAIXA</span>

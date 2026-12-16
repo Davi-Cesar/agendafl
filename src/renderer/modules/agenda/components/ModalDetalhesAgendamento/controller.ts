@@ -38,6 +38,7 @@ export function useModalDetalhesAgendamentoController() {
   const [profissionalIdEdit, setProfissionalIdEdit] = useState('');
   const [servicoEdit, setServicoEdit] = useState('');
   const [horarioInicioEdit, setHorarioInicioEdit] = useState('09:00');
+  const [isRetornoEdit, setIsRetornoEdit] = useState(false);
   const [observacoesEdit, setObservacoesEdit] = useState('');
   const [servicosList, setServicosList] = useState<ServicoItem[]>([]);
   const [carregandoServicosEdit, setCarregandoServicosEdit] = useState(false);
@@ -145,6 +146,30 @@ export function useModalDetalhesAgendamentoController() {
     abrirModalNovo(prefill);
   }, [agendamento, isDataPassada, dataSelecionada, selecionarAgendamento, abrirAlertaCaixaFechado, abrirModalNovo]);
 
+  const handleAgendarRetorno = useCallback(() => {
+    if (!agendamento) return;
+    const caixaAtivo = useCaixaStore.getState().caixaAtivo;
+    if (!caixaAtivo) {
+      selecionarAgendamento(null);
+      abrirAlertaCaixaFechado();
+      return;
+    }
+
+    const prefill = {
+      clienteId: agendamento.clienteId,
+      clienteNome: agendamento.clienteNome,
+      profissionalId: agendamento.profissionalId,
+      servico: agendamento.servico,
+      data: getDataHojeLocal(),
+      horario: agendamento.horarioInicio,
+      isRetorno: true,
+    };
+    setEditando(false);
+    setErroEdicao(null);
+    selecionarAgendamento(null);
+    abrirModalNovo(prefill);
+  }, [agendamento, selecionarAgendamento, abrirAlertaCaixaFechado, abrirModalNovo]);
+
   const isHorarioExcecaoEdit = useMemo(() => {
     if (!editando || !profissionalIdEdit || !horarioInicioEdit) return false;
     const dataAlvo = agendamento?.data || dataSelecionada;
@@ -225,6 +250,7 @@ export function useModalDetalhesAgendamentoController() {
     setProfissionalIdEdit(agendamento.profissionalId);
     setServicoEdit(agendamento.servico);
     setHorarioInicioEdit(agendamento.horarioInicio);
+    setIsRetornoEdit(Boolean(agendamento.isRetorno));
     setObservacoesEdit(agendamento.observacoes || '');
     setErroEdicao(null);
     setEditando(true);
@@ -265,6 +291,7 @@ export function useModalDetalhesAgendamentoController() {
           servico: servicoEdit,
           horarioInicio: horarioInicioEdit,
           horarioFim: horarioFimEditCalculado,
+          isRetorno: isRetornoEdit,
           observacoes: observacoesEdit,
         });
         await atualizarAgendamento(valid);
@@ -285,6 +312,7 @@ export function useModalDetalhesAgendamentoController() {
       servicoEdit,
       horarioInicioEdit,
       horarioFimEditCalculado,
+      isRetornoEdit,
       observacoesEdit,
       atualizarAgendamento,
     ]
@@ -312,15 +340,16 @@ export function useModalDetalhesAgendamentoController() {
 
     const itensUnificados = listaUnificada.map((aptItem) => {
       const profObj = profissionais.find((p) => p.id === aptItem.profissionalId);
+      const isRet = Boolean(aptItem.isRetorno);
       return {
         id: `item-${aptItem.id}`,
         agendamentoId: aptItem.id,
         servicoId: aptItem.servicoId,
-        descricao: aptItem.servico,
+        descricao: isRet ? `${aptItem.servico} (Retorno)` : aptItem.servico,
         profissionalId: aptItem.profissionalId,
         profissional: profObj ? profObj.nome : 'Profissional',
         quantidade: 1,
-        valorUnitario: Number(aptItem.valor || 0),
+        valorUnitario: isRet ? 0 : Number(aptItem.valor || 0),
         desconto: null,
       };
     });
@@ -389,6 +418,7 @@ export function useModalDetalhesAgendamentoController() {
     podeEditar,
     podeEncaixar,
     handleEncaixarNesteHorario,
+    handleAgendarRetorno,
     encaixesNoHorarioEdit,
     editando,
     profissionalIdEdit,
@@ -399,6 +429,8 @@ export function useModalDetalhesAgendamentoController() {
     horarioInicioEdit,
     setHorarioInicioEdit,
     horarioFimEditCalculado,
+    isRetornoEdit,
+    setIsRetornoEdit,
     observacoesEdit,
     setObservacoesEdit,
     servicosList,

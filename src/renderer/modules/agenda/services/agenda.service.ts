@@ -179,14 +179,16 @@ export function parseMetadataObservacoes(rawObs: unknown): {
   customStatus?: string;
   comandaIdTag?: string;
   comandaNumeroTag?: string;
+  isRetorno: boolean;
   obsLimpa?: string;
 } {
   let texto = typeof rawObs === 'string' ? rawObs : '';
   let customStatus: string | undefined;
   let comandaIdTag: string | undefined;
   let comandaNumeroTag: string | undefined;
+  let isRetorno = false;
 
-  // Extrai tags no início da string (ex: [STATUS:xxx] ou [COMANDA:uuid:#0001])
+  // Extrai tags no início da string (ex: [STATUS:xxx], [COMANDA:uuid:#0001], [RETORNO])
   let mudou = true;
   while (mudou) {
     mudou = false;
@@ -203,12 +205,19 @@ export function parseMetadataObservacoes(rawObs: unknown): {
       texto = cmdMatch[3] || '';
       mudou = true;
     }
+    const retornoMatch = texto.match(/^\[RETORNO\]\s*(.*)$/s);
+    if (retornoMatch) {
+      isRetorno = true;
+      texto = retornoMatch[1] || '';
+      mudou = true;
+    }
   }
 
   return {
     customStatus,
     comandaIdTag,
     comandaNumeroTag,
+    isRetorno,
     obsLimpa: texto.trim() ? texto.trim() : undefined,
   };
 }
@@ -251,7 +260,7 @@ export async function buscarAgendamentosDoDia(dataStr: string): Promise<Agendame
     const cmdList = Array.isArray(row.comandas) ? row.comandas : row.comandas ? [row.comandas] : [];
     const cmd = cmdList.length > 0 ? cmdList[0] : null;
 
-    const { customStatus, comandaIdTag, comandaNumeroTag, obsLimpa } = parseMetadataObservacoes(row.observacoes);
+    const { customStatus, comandaIdTag, comandaNumeroTag, isRetorno, obsLimpa } = parseMetadataObservacoes(row.observacoes);
 
     const comandaId = cmd?.id || comandaIdTag || undefined;
     const comandaNumero = cmd
@@ -263,13 +272,14 @@ export async function buscarAgendamentosDoDia(dataStr: string): Promise<Agendame
       ? 'finalizada'
       : undefined;
 
-    // Preserva o valor individual do serviço agendado para não misturar com o total unificado da comanda
-    const valor =
-      row.servicos?.preco_padrao != null
-        ? Number(row.servicos.preco_padrao)
-        : cmd?.valor_total != null
-        ? Number(cmd.valor_total)
-        : undefined;
+    // Retorno não é cobrado (R$ 0,00); demais serviços preservam seu preço individual
+    const valor = isRetorno
+      ? 0
+      : row.servicos?.preco_padrao != null
+      ? Number(row.servicos.preco_padrao)
+      : cmd?.valor_total != null
+      ? Number(cmd.valor_total)
+      : undefined;
 
     const statusBase = row.status === 'cancelado' ? 'faltou' : row.status;
     const statusEfetivo =
@@ -293,6 +303,7 @@ export async function buscarAgendamentosDoDia(dataStr: string): Promise<Agendame
       comandaId,
       comandaNumero,
       comandaStatus,
+      isRetorno,
       observacoes: obsLimpa,
     });
   });
@@ -415,6 +426,10 @@ export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promi
     if (srvEncontrados && srvEncontrados.length > 0) servicoId = srvEncontrados[0].id;
   }
 
+  const retornoTag = valid.isRetorno ? '[RETORNO]' : '';
+  const obsLimpa = valid.observacoes?.trim() || '';
+  const observacoesFinal = [retornoTag, obsLimpa].filter(Boolean).join(' ') || null;
+
   const payload = {
     cliente_id: clienteId,
     profissional_id: valid.profissionalId,
@@ -423,7 +438,7 @@ export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promi
     horario_inicio: `${valid.horarioInicio}:00`,
     horario_fim: `${valid.horarioFim}:00`,
     status: 'agendado',
-    observacoes: valid.observacoes?.trim() || null,
+    observacoes: observacoesFinal,
   };
 
   const { data, error } = await supabase.from('agendamentos').insert(payload).select().single();
@@ -441,11 +456,13 @@ export async function salvarNovoAgendamento(input: CriarAgendamentoInput): Promi
     clienteNome: nomeClienteLimpo,
     servicoId: data.servico_id || undefined,
     servico: valid.servico,
+    valor: valid.isRetorno ? 0 : undefined,
     data: data.data,
     horarioInicio: valid.horarioInicio,
     horarioFim: valid.horarioFim,
     status: 'agendado',
-    observacoes: data.observacoes || undefined,
+    isRetorno: Boolean(valid.isRetorno),
+    observacoes: obsLimpa || undefined,
   });
 }
 
@@ -461,18 +478,19 @@ export async function atualizarStatusAgendamentoNoSupabase(
     .eq('id', id)
     .maybeSingle();
 
-  const { comandaIdTag, comandaNumeroTag, obsLimpa } = parseMetadataObservacoes(atual?.observacoes);
+  const { comandaIdTag, comandaNumeroTag, isRetorno, obsLimpa } = parseMetadataObservacoes(atual?.observacoes);
   const cmdTagPrefix =
     comandaIdTag && comandaNumeroTag ? `[COMANDA:${comandaIdTag}:${comandaNumeroTag}]` : '';
+  const retornoTag = isRetorno ? '[RETORNO]' : '';
 
   const isNativo = STATUS_NATIVOS_DB.has(novoStatus);
-  const obsComComanda = [cmdTagPrefix, obsLimpa].filter(Boolean).join(' ');
+  const obsComTags = [cmdTagPrefix, retornoTag, obsLimpa].filter(Boolean).join(' ');
 
   const payload = isNativo
-    ? { status: novoStatus, observacoes: obsComComanda || null }
+    ? { status: novoStatus, observacoes: obsComTags || null }
     : {
         status: 'agendado',
-        observacoes: `[STATUS:${novoStatus}]${obsComComanda ? ` ${obsComComanda}` : ''}`,
+        observacoes: `[STATUS:${novoStatus}]${obsComTags ? ` ${obsComTags}` : ''}`,
       };
 
   const { error } = await supabase
@@ -528,11 +546,13 @@ export async function atualizarAgendamentoNoSupabase(
     });
   }
 
-  const { customStatus, comandaIdTag, comandaNumeroTag } = parseMetadataObservacoes(atual?.observacoes);
+  const { customStatus, comandaIdTag, comandaNumeroTag, isRetorno: isRetornoAtual } = parseMetadataObservacoes(atual?.observacoes);
   const statusTag = customStatus ? `[STATUS:${customStatus}]` : '';
   const cmdTag = comandaIdTag && comandaNumeroTag ? `[COMANDA:${comandaIdTag}:${comandaNumeroTag}]` : '';
+  const retornoFinal = valid.isRetorno !== undefined ? Boolean(valid.isRetorno) : isRetornoAtual;
+  const retornoTag = retornoFinal ? '[RETORNO]' : '';
   const obsLimpa = valid.observacoes?.trim() || '';
-  const observacoesFinal = [statusTag, cmdTag, obsLimpa].filter(Boolean).join(' ') || null;
+  const observacoesFinal = [statusTag, cmdTag, retornoTag, obsLimpa].filter(Boolean).join(' ') || null;
 
   const updatePayload: Record<string, string | null> = {
     profissional_id: valid.profissionalId,

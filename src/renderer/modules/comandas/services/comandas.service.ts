@@ -1,4 +1,5 @@
 import { supabase } from '@shared/supabase/client';
+import { parseMetadataObservacoes } from '@modules/agenda/services/agenda.service';
 import type { ComandaListItem } from '../schemas/comanda.schema';
 
 export async function buscarComandas(): Promise<ComandaListItem[]> {
@@ -130,16 +131,26 @@ async function sincronizarAgendamentosDaComanda(
 ): Promise<void> {
   if (agendamentoIds.length === 0) return;
 
+  const { data: atuais } = await supabase
+    .from('agendamentos')
+    .select('id, observacoes')
+    .in('id', agendamentoIds);
+
+  const retornoPorId = new Map<string, boolean>();
+  (atuais || []).forEach((row: any) => {
+    const meta = parseMetadataObservacoes(row.observacoes);
+    retornoPorId.set(row.id, meta.isRetorno);
+  });
+
   const obsLimpa = observacoes?.trim() || '';
 
   for (let i = 0; i < agendamentoIds.length; i++) {
     const agId = agendamentoIds[i];
+    const retornoTag = retornoPorId.get(agId) ? '[RETORNO]' : '';
+    const cmdTag = i === 0 ? '' : `[COMANDA:${comandaId}:${comandaNumero}]`;
     // O 1º agendamento já tem vínculo direto via comandas.agendamento_id, mas os agendamentos adicionais
     // unificados na mesma comanda recebem a tag [COMANDA:id:#numero] para manter o vínculo ao recarregar.
-    const obsParaSalvar =
-      i === 0
-        ? obsLimpa || null
-        : `[COMANDA:${comandaId}:${comandaNumero}]${obsLimpa ? ` ${obsLimpa}` : ''}`;
+    const obsParaSalvar = [cmdTag, retornoTag, obsLimpa].filter(Boolean).join(' ') || null;
 
     await supabase
       .from('agendamentos')

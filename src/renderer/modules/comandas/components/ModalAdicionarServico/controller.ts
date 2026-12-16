@@ -95,7 +95,10 @@ export function useModalAdicionarServicoController({
     const profObj = profissionais.find((p) => p.nome === profissionalSelecionado);
     const descricao = srv ? srv.nome : 'Serviço Adicional';
     const profNome = profissionalSelecionado || 'Profissional';
-    const valor = valorCustomizado > 0 ? valorCustomizado : srv?.preco || 100;
+    const valor =
+      !isNaN(valorCustomizado) && valorCustomizado >= 0
+        ? valorCustomizado
+        : (srv?.preco ?? 0);
 
     onAdicionar(descricao, profNome, valor, srv?.id, profObj?.id);
     onFechar();

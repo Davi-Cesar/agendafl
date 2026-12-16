@@ -8,15 +8,31 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Versão atual (`package.json`)** | `1.2.5` |
-| **Data do último build** | `2026-12-15` |
-| **Instalador Windows (NSIS oneClick)** | `release/Agenda-FL-Setup-1.2.5.exe` (~76 MB) |
+| **Versão atual (`package.json`)** | `1.2.6` |
+| **Data do último build** | `2026-12-16` |
+| **Instalador Windows (NSIS oneClick)** | `release/Agenda-FL-Setup-1.2.6.exe` (~76 MB) |
 | **Manifesto OTA** | `release/latest.yml` (GitHub Releases: `Davi-Cesar/agendafl`) |
 | **Banco de dados** | Supabase (`https://jwtvrbifxeaudizamunl.supabase.co`) |
 
 ---
 
 ## 2. Histórico de Versões (Changelog)
+
+### `v1.2.6` — 2026-12-16 *(Retorno sem Cobrança R$ 0,00, Serviço no Card 44px, Ícone Natalino Redondo e Otimização de Performance)*
+* **Retorno sem Cobrança (`R$ 0,00`) e Suporte a Serviços Gratuitos (`agenda` + `servicos` + `comandas`):**
+  * Adicionada opção **Marcar como Retorno (não cobrado — R$ 0,00)** no `ModalNovoAgendamento` e na edição em `ModalDetalhesAgendamento`, além do atalho rápido **Agendar Retorno** nos detalhes de qualquer atendimento (inclusive dias anteriores e concluídos).
+  * Persistência via tag estruturada `[RETORNO]` sem necessidade de migration no banco, preservada em atualizações de status, edições e finalizações de comanda.
+  * Corrigido suporte completo a valor `R$ 0,00` na edição de serviços (`ModalNovoServico`), adição de item (`ModalAdicionarServico`), criação de comanda (`CriarComandaView`, finalizando sem exigir forma de pagamento quando total = `R$ 0,00`) e detalhes da comanda (`DetalhesComandaView`).
+* **Serviço Exibido no Card da Agenda (`agenda`):**
+  * Ajustada a altura do slot para `44px` em `GradeHorarios`, exibindo **Nome da cliente + selo Retorno + Comanda** na 1ª linha e **Serviço agendado** na 2ª linha, compatível com encaixes lado a lado.
+* **Ícone Especial de Natal (Redondo):**
+  * Atualizados `assets/icon.png`, `src/renderer/assets/icon.png`, `assets/icon.ico` e `SidebarBrand.tsx` (`56x56`, sem sombra) para o ícone redondo com gorro do Papai Noel; ícone principal preservado em `assets/icon-original.png` (e `scripts/generate-icons.js`) para restauração pós-Natal.
+* **Otimização de Performance da Interface (`agenda` + `realtime`):**
+  * Memoizados o mapa de disponibilidade de todos os slots e o layout de sobreposição por profissional em `GradeHorarios/controller.ts`, com `React.memo` em `GradeHorarios`.
+  * Removidos ~160 SVGs repetidos nos slots de exceção, `transition-all` em massa nas colunas/cards, `animate-pulse` contínuo no cabeçalho e `backdrop-blur` nos overlays de modais.
+  * Ajustada a revalidação ao focar janela em `realtime.store.ts` (cooldown de 15 s quando Realtime está conectado e recarga apenas da rota ativa).
+
+---
 
 ### `v1.2.5` — 2026-12-15 *(Grade 07:00–20:00 Compacta, Histórico de Dias Anteriores, Encaixe no Mesmo Horário e Pagamento em até 3 Formas)*
 * **Grade de Horários Compacta e Expandida das 07:00 às 20:00 (`agenda`):**

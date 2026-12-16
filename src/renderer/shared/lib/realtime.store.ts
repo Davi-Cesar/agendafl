@@ -32,7 +32,8 @@ type DominioSync =
   | 'configuracoes';
 
 const DEBOUNCE_MS = 300;
-const REVALIDACAO_COOLDOWN_MS = 2500;
+const REVALIDACAO_COOLDOWN_CONECTADO_MS = 15000;
+const REVALIDACAO_COOLDOWN_DESCONECTADO_MS = 3000;
 
 const TABELA_DOMINIOS: Record<string, DominioSync[]> = {
   agendamentos: ['agenda', 'comandas'],
@@ -108,14 +109,18 @@ function agendarRecarga(dominio: DominioSync): void {
 
 function revalidarAoRetomar(): void {
   const agora = Date.now();
-  if (agora - ultimaRevalidacaoEm < REVALIDACAO_COOLDOWN_MS) return;
+  const conectado = useRealtimeStore.getState().status === 'conectado';
+  const cooldown = conectado
+    ? REVALIDACAO_COOLDOWN_CONECTADO_MS
+    : REVALIDACAO_COOLDOWN_DESCONECTADO_MS;
+  if (agora - ultimaRevalidacaoEm < cooldown) return;
   ultimaRevalidacaoEm = agora;
 
-  agendarRecarga('agenda');
-  agendarRecarga('caixa');
-  agendarRecarga('configuracoes');
-
   const rota = useRouterStore.getState().currentRoute;
+  if (rota === '/agenda') agendarRecarga('agenda');
+  if (rota === '/caixa' || !useCaixaStore.getState().caixaAtivo) agendarRecarga('caixa');
+  if (!conectado) agendarRecarga('configuracoes');
+
   if (rota === '/comandas') agendarRecarga('comandas');
   else if (rota === '/clientes') agendarRecarga('clientes');
   else if (rota === '/profissionais') agendarRecarga('profissionais');

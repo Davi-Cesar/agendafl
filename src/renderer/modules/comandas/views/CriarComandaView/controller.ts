@@ -72,7 +72,7 @@ export function useCriarComandaViewController(dados: any) {
         descricao: dados?.servico || 'Coloração + Tratamento',
         profissional: dados?.profissionalNome || 'Elena Rossi',
         quantidade: 1,
-        valorUnitario: Number(dados?.valor || 120.0),
+        valorUnitario: dados?.valor != null ? Number(dados.valor) : 0,
         desconto: null,
       },
     ];

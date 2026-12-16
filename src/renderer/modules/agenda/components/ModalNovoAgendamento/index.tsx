@@ -10,7 +10,7 @@ export function ModalNovoAgendamento() {
   if (!controller.aberto) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
       <div className="bg-[#1f1b13] border border-[#38342b] rounded-lg w-full max-w-lg shadow-2xl p-6 font-inter text-[#eae2d3] relative overflow-hidden animate-in fade-in zoom-in duration-150">
         <ModalProgressBar
           ativo={controller.carregando}
@@ -20,9 +20,16 @@ export function ModalNovoAgendamento() {
 
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#38342b] pb-4 mb-4">
-          <h2 className="font-sora font-semibold text-lg text-[#eae2d3]">
-            Novo Agendamento
-          </h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="font-sora font-semibold text-lg text-[#eae2d3]">
+              {controller.isRetorno ? 'Novo Retorno' : 'Novo Agendamento'}
+            </h2>
+            {controller.isRetorno && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/40">
+                Sem cobrança • R$ 0,00
+              </span>
+            )}
+          </div>
           <button
             type="button"
             className="text-[#99907b] hover:text-[#eae2d3] p-1 transition-colors"
@@ -223,6 +230,35 @@ export function ModalNovoAgendamento() {
               </div>
             </div>
           )}
+
+          {/* Opção de Retorno (não cobrado — R$ 0,00) */}
+          <label
+            className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all select-none ${
+              controller.isRetorno
+                ? 'bg-[#38bdf8]/10 border-[#38bdf8]/50'
+                : 'bg-[#110e06] border-[#38342b] hover:border-[#99907b]'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={controller.isRetorno}
+              onChange={(e) => controller.setIsRetorno(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#38bdf8] cursor-pointer shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-sora font-semibold text-xs text-[#eae2d3]">
+                  Marcar como Retorno (não cobrado)
+                </span>
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/30 font-bold">
+                  R$ 0,00
+                </span>
+              </div>
+              <p className="text-[11px] text-[#99907b] mt-0.5 leading-snug">
+                O retorno entra com valor R$ 0,00, não soma cobrança nem gera comissão no caixa.
+              </p>
+            </div>
+          </label>
 
           {/* OBSERVAÇÕES */}
           <div>

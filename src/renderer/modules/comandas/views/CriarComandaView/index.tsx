@@ -446,8 +446,19 @@ export function CriarComandaView({ dados }: CriarComandaViewProps) {
               </div>
             </div>
 
-            {/* Seção Forma de Pagamento (1, 2 ou 3 formas diferentes) */}
+            {/* Seção Forma de Pagamento (1, 2 ou 3 formas diferentes — ocultada quando total = R$ 0,00) */}
             <div className="border-t border-[#38342b] pt-4 space-y-3">
+              {controller.total <= 0 ? (
+                <div className="bg-[#38bdf8]/10 border border-[#38bdf8]/40 rounded-lg p-3.5 space-y-1">
+                  <span className="block font-mono text-[11px] font-bold text-[#38bdf8] uppercase">
+                    ✓ Atendimento sem cobrança (R$ 0,00)
+                  </span>
+                  <p className="text-[11px] text-[#d0c6af] leading-snug">
+                    Retorno ou serviço gratuito. Não é necessário informar forma de pagamento — nenhuma cobrança ou comissão será lançada no caixa.
+                  </p>
+                </div>
+              ) : (
+                <>
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="block font-mono text-[10px] text-[#99907b] uppercase tracking-wider">
                   FORMA DE PAGAMENTO
@@ -595,6 +606,8 @@ export function CriarComandaView({ dados }: CriarComandaViewProps) {
                     </button>
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
 

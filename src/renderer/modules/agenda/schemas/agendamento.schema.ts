@@ -31,6 +31,7 @@ export const AgendamentoSchema = z.object({
   comandaId: z.string().optional(),
   comandaNumero: z.string().optional(),
   comandaStatus: StatusComandaSchema.optional(),
+  isRetorno: z.boolean().optional(),
   observacoes: z.string().optional(),
 });
 
@@ -42,6 +43,7 @@ export const CriarAgendamentoDTO = z.object({
   data: z.string().min(1, 'Informe a data'),
   horarioInicio: z.string().regex(/^\d{2}:\d{2}$/, 'Informe o horário no formato HH:MM'),
   horarioFim: z.string().regex(/^\d{2}:\d{2}$/, 'Informe o horário no formato HH:MM'),
+  isRetorno: z.boolean().optional(),
   observacoes: z.string().optional(),
 });
 
@@ -51,6 +53,7 @@ export const AtualizarAgendamentoDTO = z.object({
   servico: z.string().min(1, 'Selecione um serviço'),
   horarioInicio: z.string().regex(/^\d{2}:\d{2}$/, 'Informe o horário no formato HH:MM'),
   horarioFim: z.string().regex(/^\d{2}:\d{2}$/, 'Informe o horário no formato HH:MM'),
+  isRetorno: z.boolean().optional(),
   observacoes: z.string().optional(),
 });
 

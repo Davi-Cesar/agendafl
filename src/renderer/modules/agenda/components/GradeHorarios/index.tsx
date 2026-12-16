@@ -12,7 +12,7 @@ function ThreeDotsIcon({ className = 'w-3 h-3' }: { className?: string }) {
   );
 }
 
-export function GradeHorarios() {
+export const GradeHorarios = React.memo(function GradeHorarios() {
   const controller = useGradeHorariosController();
 
   return (
@@ -54,7 +54,7 @@ export function GradeHorarios() {
                 onDragLeave={(e) => controller.handleDragLeave(e, prof.id)}
                 onDrop={(e) => controller.handleDrop(e, prof.id)}
                 onDragEnd={controller.handleDragEnd}
-                className={`flex-1 min-w-0 h-9 px-1.5 py-1 flex items-center justify-between gap-1 border-r border-[#1e1e1e] cursor-grab active:cursor-grabbing select-none group transition-all relative ${
+                className={`flex-1 min-w-0 h-9 px-1.5 py-1 flex items-center justify-between gap-1 border-r border-[#1e1e1e] cursor-grab active:cursor-grabbing select-none group transition-colors relative ${
                   isBeingDragged ? 'opacity-40 bg-[#2d2a20]' : 'hover:bg-[#1a160d]'
                 } ${
                   isDestinoAnim ? 'bg-[#e9c340]/15 border-b-2 border-b-[#e9c340]' : ''
@@ -119,7 +119,7 @@ export function GradeHorarios() {
             return (
               <div
                 key={prof.id}
-                className={`flex-1 min-w-0 relative border-r border-[#1e1e1e] transition-all ${
+                className={`flex-1 min-w-0 relative border-r border-[#1e1e1e] ${
                   isColunaDestinoAnim ? 'z-30' : ''
                 } ${
                   isBeingDragged ? 'opacity-30 bg-[#2d2a20]/30' : ''
@@ -149,7 +149,7 @@ export function GradeHorarios() {
                     return (
                       <div
                         key={slot}
-                        className={`border-b border-[#1e1e1e]/40 select-none flex items-center justify-center transition-colors group relative px-1 ${
+                        className={`border-b border-[#1e1e1e]/40 select-none flex items-center justify-center group relative px-1 ${
                           controller.isDataPassada ? 'cursor-default' : 'cursor-pointer'
                         } ${
                           isBloqueado
@@ -173,8 +173,8 @@ export function GradeHorarios() {
                             🚫 {motivoExcecao || 'Bloqueado'}
                           </span>
                         ) : !controller.isDataPassada ? (
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded border border-dashed border-[#38342b]/60 text-[#99907b]/60 group-hover:text-[#e9c340] group-hover:border-[#e9c340]/50 transition-colors max-w-full truncate">
-                            <ThreeDotsIcon className="w-2.5 h-2.5 shrink-0" />
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded border border-dashed border-[#38342b]/60 text-[#99907b]/60 group-hover:text-[#e9c340] group-hover:border-[#e9c340]/50 max-w-full truncate">
+                            <span aria-hidden="true" className="tracking-tighter">•••</span>
                             <span className="truncate">Exceção</span>
                           </span>
                         ) : null}
@@ -185,7 +185,7 @@ export function GradeHorarios() {
                   return (
                     <div
                       key={slot}
-                      className={`border-b border-[#1e1e1e]/40 transition-colors relative group ${
+                      className={`border-b border-[#1e1e1e]/40 relative group ${
                         controller.isDataPassada ? 'cursor-default' : 'cursor-pointer'
                       } ${
                         isAtendimentoExtra
@@ -207,7 +207,7 @@ export function GradeHorarios() {
                     >
                       {isAtendimentoExtra && (
                         <span className="absolute top-1/2 -translate-y-1/2 right-1 inline-flex items-center gap-0.5 font-mono text-[8px] px-1 py-0.5 rounded bg-[#e9c340]/15 text-[#e9c340] border border-[#e9c340]/30 font-medium max-w-[90%] truncate">
-                          <ThreeDotsIcon className="w-2 h-2 shrink-0" />
+                          <span aria-hidden="true" className="tracking-tighter">•••</span>
                           <span className="truncate">Exceção</span>
                         </span>
                       )}
@@ -229,19 +229,21 @@ export function GradeHorarios() {
                       ? ((proxInicioNaSubColunaMin - inicioMin) / 30) * controller.slotHeight
                       : controller.slotHeight;
 
-                  // Mantém o tamanho padrão compacto do card (slotHeight - 4) quando há espaço livre abaixo,
+                  // Mantém o tamanho padrão compacto do card (slotHeight - 4 = 40px) quando há espaço livre abaixo,
                   // compactando apenas quando existir outro agendamento logo em seguida na mesma sub-coluna.
                   const alturaMinimaDesejada =
                     proxInicioNaSubColunaMin != null && espacoAteProximoPx < controller.slotHeight
-                      ? Math.max(18, espacoAteProximoPx - 2)
+                      ? Math.max(20, espacoAteProximoPx - 2)
                       : controller.slotHeight - 4;
                   const cardHeight = Math.max(height - 4, alturaMinimaDesejada);
-                  const isCardAlto = cardHeight >= 48;
+                  const isLinhaUnicaUltraCurta = cardHeight < 34;
                   const isEncaixeDividido = totalCols > 1;
 
                   const tooltipCard = `${apt.clienteNome} — ${apt.servico} (${apt.horarioInicio} - ${apt.horarioFim}) • ${statusCfg.label}${
-                    apt.comandaNumero ? ` • Comanda ${apt.comandaNumero}` : ''
-                  }${isEncaixeDividido ? ' • Encaixe' : ''}${apt.observacoes ? `\nObs: ${apt.observacoes}` : ''}`;
+                    apt.isRetorno ? ' • Retorno (R$ 0,00)' : ''
+                  }${apt.comandaNumero ? ` • Comanda ${apt.comandaNumero}` : ''}${
+                    isEncaixeDividido ? ' • Encaixe' : ''
+                  }${apt.observacoes ? `\nObs: ${apt.observacoes}` : ''}`;
 
                   const moveAnim = controller.getCardMoveAnimation(apt, top);
                   const leftPercent = (colIndex / totalCols) * 100;
@@ -271,65 +273,98 @@ export function GradeHorarios() {
                     <div
                       key={apt.id}
                       ref={moveAnim.isMoving ? controller.movingCardRef : undefined}
-                      className={`group/card absolute rounded-md overflow-hidden text-xs cursor-pointer transition-all duration-200 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:z-40 hover:!h-auto border border-l-[3px] text-[#eae2d3] ${
+                      className={`group/card absolute rounded-md overflow-hidden text-xs cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:z-40 hover:!h-auto border border-l-[3px] text-[#eae2d3] ${
                         controller.isLightTheme
                           ? 'shadow-sm hover:shadow-[0_10px_24px_rgba(31,27,19,0.16)]'
                           : 'shadow-md hover:shadow-[0_12px_28px_rgba(0,0,0,0.75)]'
                       } ${
                         moveAnim.isMoving ? 'animate-card-glide z-[45] ring-2 ring-[#e9c340]/70' : 'z-10'
                       } ${
-                        isCardAlto
-                          ? `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-1 flex flex-col justify-center gap-1`
-                          : `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-0.5 flex items-center justify-between gap-1 hover:py-1`
+                        isLinhaUnicaUltraCurta
+                          ? `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-0.5 flex items-center justify-between gap-1 hover:py-1`
+                          : `${isEncaixeDividido ? 'px-1' : 'px-1.5'} py-0.5 flex flex-col justify-center gap-0.5 hover:py-1`
                       }`}
                       style={cardStyle}
                       role="button"
                       title={tooltipCard}
-                      aria-label={`Agendamento de ${apt.clienteNome}${apt.comandaNumero ? ` — Comanda ${apt.comandaNumero}` : ''}`}
+                      aria-label={`Agendamento de ${apt.clienteNome} — ${apt.servico}${apt.isRetorno ? ' (Retorno)' : ''}${apt.comandaNumero ? ` — Comanda ${apt.comandaNumero}` : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         controller.handleCardClick(apt);
                       }}
                     >
-                      {isCardAlto ? (
+                      {isLinhaUnicaUltraCurta ? (
                         <>
-                          <div className="font-sora font-semibold text-[13px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight min-w-0">
-                            {apt.clienteNome}
+                          <div className="flex items-center gap-1 min-w-0 flex-1">
+                            <span className="font-sora font-semibold text-[11px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight">
+                              {apt.clienteNome}
+                            </span>
+                            <span className="font-inter text-[9px] text-[#eae2d3]/75 truncate leading-tight">
+                              • {apt.servico}
+                            </span>
                           </div>
-                          {apt.comandaNumero && (
-                            <div className="flex items-center">
+                          <div className="flex items-center gap-1 shrink-0">
+                            {apt.isRetorno && (
+                              <span
+                                className="bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/45 px-1 py-0.5 rounded font-mono text-[7px] font-bold uppercase leading-none"
+                                title="Retorno (sem cobrança — R$ 0,00)"
+                              >
+                                RET
+                              </span>
+                            )}
+                            {apt.comandaNumero && (
                               <button
                                 type="button"
-                                className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1.5 py-0.5 rounded font-mono text-[8px] font-bold transition-all cursor-pointer z-20 leading-none truncate max-w-full"
+                                className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[7.5px] font-bold transition-all cursor-pointer z-20 shrink-0 leading-none"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   controller.handleAbrirComandaDireta(apt);
                                 }}
-                                title="Clique para ver detalhes da Comanda"
+                                title={`Clique para ver detalhes da Comanda ${apt.comandaNumero}`}
                               >
-                                Comanda {apt.comandaNumero}
+                                {apt.comandaNumero}
                               </button>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </>
                       ) : (
                         <>
-                          <span className="font-sora font-semibold text-[12px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight min-w-0 flex-1">
-                            {apt.clienteNome}
-                          </span>
-                          {apt.comandaNumero && (
-                            <button
-                              type="button"
-                              className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[8px] font-bold transition-all cursor-pointer z-20 shrink-0 leading-none"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                controller.handleAbrirComandaDireta(apt);
-                              }}
-                              title={`Clique para ver detalhes da Comanda ${apt.comandaNumero}`}
-                            >
-                              {apt.comandaNumero}
-                            </button>
-                          )}
+                          {/* Linha 1: Nome da cliente + selo Retorno + Comanda */}
+                          <div className="flex items-center justify-between gap-1 min-w-0">
+                            <span className="font-sora font-semibold text-[12px] text-[#eae2d3] truncate group-hover/card:whitespace-normal leading-tight min-w-0 flex-1">
+                              {apt.clienteNome}
+                            </span>
+                            {(apt.isRetorno || apt.comandaNumero) && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                {apt.isRetorno && (
+                                  <span
+                                    className="bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/45 px-1 py-0.5 rounded font-mono text-[7px] font-bold uppercase leading-none"
+                                    title="Retorno (sem cobrança — R$ 0,00)"
+                                  >
+                                    {isEncaixeDividido ? 'RET' : 'RETORNO'}
+                                  </span>
+                                )}
+                                {apt.comandaNumero && (
+                                  <button
+                                    type="button"
+                                    className="bg-[#110e06]/85 hover:bg-[#10b981] hover:text-[#000] text-[#6ee7b7] border border-[#10b981]/50 px-1 py-0.5 rounded font-mono text-[7.5px] font-bold transition-all cursor-pointer z-20 shrink-0 leading-none"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      controller.handleAbrirComandaDireta(apt);
+                                    }}
+                                    title={`Clique para ver detalhes da Comanda ${apt.comandaNumero}`}
+                                  >
+                                    {apt.comandaNumero}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Linha 2: Serviço agendado */}
+                          <div className="font-inter text-[10px] text-[#eae2d3]/80 truncate group-hover/card:whitespace-normal leading-tight min-w-0">
+                            {apt.servico}
+                          </div>
                         </>
                       )}
                     </div>
@@ -343,7 +378,7 @@ export function GradeHorarios() {
 
       {/* Modal de Confirmação para Criar Exceção Atendimento Extra */}
       {controller.confirmModalData && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
           <div className="bg-[#1f1b13] border border-[#38342b] rounded-xl w-full max-w-md shadow-2xl p-6 font-inter text-[#eae2d3] relative animate-in fade-in zoom-in-95 duration-150">
             <div className="w-12 h-12 rounded-full bg-[#e9c340]/15 border border-[#e9c340]/40 flex items-center justify-center text-[#e9c340] mb-4">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -379,4 +414,4 @@ export function GradeHorarios() {
       )}
     </div>
   );
-}
+});
